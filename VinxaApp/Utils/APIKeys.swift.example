@@ -1,0 +1,8 @@
+// APIKeys.swift.example
+// Commit this file. Copy it to APIKeys.swift (gitignored) and fill in real values.
+
+enum APIKeys {
+    static let deepgram = "YOUR_DEEPGRAM_API_KEY"
+    static let gemini   = "YOUR_GEMINI_API_KEY"
+    static let groq     = "YOUR_GROQ_API_KEY"
+}

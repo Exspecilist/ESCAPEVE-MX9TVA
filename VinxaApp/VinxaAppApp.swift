@@ -1,9 +1,5 @@
-//
-//  VinxaAppApp.swift
-//  VinxaApp
-//
-//  Created by Ansh Mishra on 22/11/26.
-//
+// VinxaAppApp.swift
+// App entry point. Attaches the SwiftData model container for Session.
 
 import SwiftUI
 import SwiftData
@@ -11,13 +7,10 @@ import SwiftData
 @main
 struct VinxaAppApp: App {
     var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-
+        let schema = Schema([Session.self])
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
         do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            return try ModelContainer(for: schema, configurations: [config])
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
@@ -25,7 +18,7 @@ struct VinxaAppApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            HomeView()
         }
         .modelContainer(sharedModelContainer)
     }
