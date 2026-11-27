@@ -9,6 +9,8 @@ struct SettingsView: View {
     @Bindable var settings = AppSettings.shared
 
     @State private var storageError: String?
+    @State private var showAuthSheet = false
+    @State private var authManager = AuthManager()
 
     var body: some View {
         NavigationStack {
@@ -17,11 +19,18 @@ struct SettingsView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
+                        accountSection
+                        recordingPrivacySection
                         transcriptionSection
                         summarizationSection
                         modelsSection
                     }
                     .padding(20)
+                }
+            }
+            .sheet(isPresented: $showAuthSheet) {
+                AuthView(authManager: authManager) {
+                    showAuthSheet = false
                 }
             }
             .navigationTitle("AI & Model Settings")
@@ -44,6 +53,108 @@ struct SettingsView: View {
             .onChange(of: settings.selectedLLMModel) { _, _ in
                 downloadManager.checkModelStatus()
             }
+        }
+    }
+
+    // MARK: - Account & Privacy
+
+    private var accountSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader("ACCOUNT", icon: "person.crop.circle")
+
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(VinxaTheme.teal.opacity(0.14))
+                        .frame(width: 40, height: 40)
+                    Image(systemName: settings.authMode == .guest ? "person.fill.questionmark" : "person.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(VinxaTheme.teal)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(accountTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(VinxaTheme.textPrimary)
+
+                    Text(accountSubtitle)
+                        .font(.caption)
+                        .foregroundStyle(VinxaTheme.textSecondary)
+                }
+
+                Spacer()
+
+                if settings.authMode == .guest || settings.authMode == .none {
+                    Button("Sign In") {
+                        showAuthSheet = true
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(VinxaTheme.brandGradient)
+                    .clipShape(Capsule())
+                } else {
+                    Button("Sign Out") {
+                        authManager.signOut()
+                        dismiss()
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(VinxaTheme.recordingRed)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(VinxaTheme.recordingRed.opacity(0.12))
+                    .clipShape(Capsule())
+                }
+            }
+            .padding(16)
+            .background(VinxaTheme.cardBackground)
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(VinxaTheme.cardBorder, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    private var accountTitle: String {
+        switch settings.authMode {
+        case .apple, .google:
+            return settings.userDisplayName ?? "Signed In"
+        case .guest:
+            return "Guest Mode"
+        case .none:
+            return "Not Signed In"
+        }
+    }
+
+    private var accountSubtitle: String {
+        switch settings.authMode {
+        case .apple:
+            return settings.userEmail ?? "Signed in with Apple"
+        case .google:
+            return settings.userEmail ?? "Signed in with Google"
+        case .guest, .none:
+            return "Recordings stay 100% local on your iPhone"
+        }
+    }
+
+    private var recordingPrivacySection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader("RECORDING CONSENT", icon: "hand.raised.fill")
+
+            Toggle(isOn: $settings.alwaysAskBeforeRecording) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Always ask before recording")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(VinxaTheme.textPrimary)
+                    Text("Show participant consent reminder before starting mic capture")
+                        .font(.caption)
+                        .foregroundStyle(VinxaTheme.textSecondary)
+                }
+            }
+            .tint(VinxaTheme.teal)
+            .padding(16)
+            .background(VinxaTheme.cardBackground)
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(VinxaTheme.cardBorder, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
         }
     }
 

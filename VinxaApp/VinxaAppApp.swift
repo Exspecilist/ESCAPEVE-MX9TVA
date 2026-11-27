@@ -6,6 +6,9 @@ import SwiftData
 
 @main
 struct VinxaAppApp: App {
+    @State private var settings = AppSettings.shared
+    @State private var authManager = AuthManager()
+
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([Session.self])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
@@ -18,7 +21,14 @@ struct VinxaAppApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            Group {
+                if settings.authMode == .none {
+                    AuthView(authManager: authManager)
+                } else {
+                    HomeView()
+                }
+            }
+            .animation(.easeInOut(duration: 0.25), value: settings.authMode)
         }
         .modelContainer(sharedModelContainer)
     }

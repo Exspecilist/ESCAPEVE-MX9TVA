@@ -14,6 +14,7 @@ struct HomeView: View {
     @State private var showModelSetup = false
     @State private var showSettings = false
     @State private var showRecording = false
+    @State private var showRecordingConsent = false
     @State private var showPermissionAlert = false
     @State private var searchText = ""
     @State private var isSearchActive = false
@@ -75,6 +76,12 @@ struct HomeView: View {
             }
             .fullScreenCover(isPresented: $showRecording) {
                 RecordingView(service: recordingService, onStop: saveSession)
+            }
+            .sheet(isPresented: $showRecordingConsent) {
+                RecordingConsentSheet {
+                    showRecording = true
+                    recordingService.start()
+                }
             }
             .sheet(isPresented: $showModelSetup) {
                 ModelSetupView(downloadManager: downloadManager) {
@@ -290,8 +297,13 @@ struct HomeView: View {
                 if recordingService.permissionError != nil {
                     showPermissionAlert = true
                 } else {
-                    showRecording = true
-                    recordingService.start()
+                    let settings = AppSettings.shared
+                    if settings.alwaysAskBeforeRecording || !settings.hasAcceptedRecordingConsent {
+                        showRecordingConsent = true
+                    } else {
+                        showRecording = true
+                        recordingService.start()
+                    }
                 }
             } label: {
                 // 84pt height with 1.2pt iridescent border and glowing card

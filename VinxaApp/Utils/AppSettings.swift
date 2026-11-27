@@ -98,12 +98,39 @@ enum LLMModelOption: String, CaseIterable, Identifiable {
     }
 }
 
+enum AuthMode: String, Codable, Equatable {
+    case none
+    case apple
+    case google
+    case guest
+}
+
 @MainActor
 @Observable
 final class AppSettings {
     static let shared = AppSettings()
 
     private let defaults = UserDefaults.standard
+
+    var authMode: AuthMode {
+        didSet { defaults.set(authMode.rawValue, forKey: Keys.authMode) }
+    }
+
+    var userDisplayName: String? {
+        didSet { defaults.set(userDisplayName, forKey: Keys.userDisplayName) }
+    }
+
+    var userEmail: String? {
+        didSet { defaults.set(userEmail, forKey: Keys.userEmail) }
+    }
+
+    var hasAcceptedRecordingConsent: Bool {
+        didSet { defaults.set(hasAcceptedRecordingConsent, forKey: Keys.hasAcceptedRecordingConsent) }
+    }
+
+    var alwaysAskBeforeRecording: Bool {
+        didSet { defaults.set(alwaysAskBeforeRecording, forKey: Keys.alwaysAskBeforeRecording) }
+    }
 
     var transcriptionEngine: TranscriptionEngine {
         didSet { defaults.set(transcriptionEngine.rawValue, forKey: Keys.transcriptionEngine) }
@@ -122,6 +149,11 @@ final class AppSettings {
     }
 
     private enum Keys {
+        static let authMode = "vinxa.authMode"
+        static let userDisplayName = "vinxa.userDisplayName"
+        static let userEmail = "vinxa.userEmail"
+        static let hasAcceptedRecordingConsent = "vinxa.hasAcceptedRecordingConsent"
+        static let alwaysAskBeforeRecording = "vinxa.alwaysAskBeforeRecording"
         static let transcriptionEngine = "vinxa.transcriptionEngine"
         static let summarizationEngine = "vinxa.summarizationEngine"
         static let whisperModel = "vinxa.selectedWhisperModel"
@@ -129,6 +161,17 @@ final class AppSettings {
     }
 
     private init() {
+        let authRaw = defaults.string(forKey: Keys.authMode) ?? ""
+        self.authMode = AuthMode(rawValue: authRaw) ?? .none
+        self.userDisplayName = defaults.string(forKey: Keys.userDisplayName)
+        self.userEmail = defaults.string(forKey: Keys.userEmail)
+        self.hasAcceptedRecordingConsent = defaults.bool(forKey: Keys.hasAcceptedRecordingConsent)
+        if defaults.object(forKey: Keys.alwaysAskBeforeRecording) == nil {
+            self.alwaysAskBeforeRecording = true
+        } else {
+            self.alwaysAskBeforeRecording = defaults.bool(forKey: Keys.alwaysAskBeforeRecording)
+        }
+
         let tRaw = defaults.string(forKey: Keys.transcriptionEngine) ?? ""
         self.transcriptionEngine = TranscriptionEngine(rawValue: tRaw) ?? .onDevice
 
