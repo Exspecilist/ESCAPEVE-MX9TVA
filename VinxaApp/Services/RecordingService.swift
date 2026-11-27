@@ -1,8 +1,8 @@
 // RecordingService.swift
-// Phase 2: replaced SFSpeechRecognizer with DeepgramService for real-time
-// streaming transcription with speaker diarization.
-// AVAudioEngine stays; audio buffers now go to the Deepgram WebSocket instead.
+// Background-safe audio recording with AVAudioEngine + DeepgramService,
+// interruption/route-change handling, and Live Activity lifecycle management.
 
+import ActivityKit
 import AVFoundation
 import Observation
 import UIKit
@@ -21,14 +21,24 @@ final class RecordingService {
     var recordingError: String? = nil
     /// True while the Deepgram WebSocket is being established.
     var isConnecting = false
+    /// True when iOS interrupted the audio session (e.g. phone call).
+    var isPausedByInterruption = false
 
     // MARK: - Private
 
-    private let engine = AVAudioEngine()
+    private var engine: AVAudioEngine?
     private let deepgram = DeepgramService()
 
     private var startDate: Date?
+    private var interruptionPausedDate: Date?
+    private var accumulatedBeforeInterruption: TimeInterval = 0
     private var timer: Timer?
+
+    // Live Activity
+    private var currentActivity: Activity<RecordingActivityAttributes>?
+    private var lastSnippetUpdateDate: Date = .distantPast
+    private var lastWaveformUpdateDate: Date = .distantPast
+    private var latestWaveformLevels: [Double] = [0.25, 0.45, 0.7, 0.55, 0.8, 0.35]
 
     // MARK: - Permissions
 
@@ -57,16 +67,19 @@ final class RecordingService {
     func start() {
         guard !isRecording else { return }
         recordingError = nil
+        isPausedByInterruption = false
 
         lines = []
         liveText = ""
         elapsed = 0
+        accumulatedBeforeInterruption = 0
         startDate = Date()
 
         // Wire Deepgram callbacks → our published state
         deepgram.onUpdate = { [weak self] newLines, live in
             self?.lines = newLines
             self?.liveText = live
+            self?.throttledLiveActivitySnippetUpdate()
         }
         deepgram.onError = { [weak self] msg in
             self?.recordingError = msg
@@ -74,9 +87,7 @@ final class RecordingService {
 
         do {
             try configureAudioSession()
-            try installEngineTap()
-            engine.prepare()
-            try engine.start()
+            try createAndStartEngine()
         } catch {
             recordingError = "Audio engine error: \(error.localizedDescription)"
             return
@@ -87,7 +98,8 @@ final class RecordingService {
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let self else { return }
             Task { @MainActor in
-                self.elapsed = Date().timeIntervalSince(self.startDate ?? Date())
+                guard !self.isPausedByInterruption else { return }
+                self.elapsed = self.computeElapsed()
             }
         }
 
@@ -95,12 +107,9 @@ final class RecordingService {
         isConnecting = true
         Haptics.recordStart()
 
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleInterruption(_:)),
-            name: AVAudioSession.interruptionNotification,
-            object: nil
-        )
+        observeAudioNotifications()
+        startLiveActivity()
+        cleanUpStaleLiveActivities()
 
         // Connect WebSocket (async — audio buffering starts immediately)
         Task {
@@ -120,41 +129,77 @@ final class RecordingService {
     func stop() -> (lines: [TranscriptLine], duration: TimeInterval) {
         guard isRecording else { return (lines, elapsed) }
 
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        tearDownEngine()
         timer?.invalidate()
         timer = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        deactivateAudioSession()
 
         Task { await deepgram.disconnect() }
 
         isRecording = false
         isConnecting = false
+        isPausedByInterruption = false
         UIApplication.shared.isIdleTimerDisabled = false
         Haptics.recordStop()
 
-        NotificationCenter.default.removeObserver(
-            self,
-            name: AVAudioSession.interruptionNotification,
-            object: nil
-        )
+        removeAudioNotifications()
+        endLiveActivity()
 
         let finalLines = lines
         liveText = ""
         return (finalLines, elapsed)
     }
 
-    // MARK: - Private helpers
+    // MARK: - Audio Engine Lifecycle
+
+    private func createAndStartEngine() throws {
+        let newEngine = AVAudioEngine()
+        engine = newEngine
+
+        newEngine.inputNode.removeTap(onBus: 0)
+        let format = newEngine.inputNode.outputFormat(forBus: 0)
+        newEngine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
+            let level = Self.computeNormalizedRMS(from: buffer)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.deepgram.send(buffer)
+                self.handleAudioLevel(level)
+            }
+        }
+
+        newEngine.prepare()
+        try newEngine.start()
+    }
+
+    private func tearDownEngine() {
+        guard let engine else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        self.engine = nil
+    }
+
+    private func restartEngine() {
+        do {
+            try configureAudioSession()
+            try createAndStartEngine()
+        } catch {
+            recordingError = "Failed to restart audio: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Audio Session Configuration
 
     private func configureAudioSession() throws {
-        // AVAudioSession.setActive must not be called on the main thread.
-        // Dispatch synchronously to a background queue to satisfy the requirement.
         var thrownError: Error?
         let sema = DispatchSemaphore(value: 0)
         DispatchQueue.global(qos: .userInitiated).async {
             do {
                 let session = AVAudioSession.sharedInstance()
-                try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+                try session.setCategory(
+                    .playAndRecord,
+                    mode: .spokenAudio,
+                    options: [.defaultToSpeaker, .allowBluetoothHFP, .mixWithOthers]
+                )
                 try session.setActive(true, options: .notifyOthersOnDeactivation)
             } catch {
                 thrownError = error
@@ -165,21 +210,241 @@ final class RecordingService {
         if let thrownError { throw thrownError }
     }
 
-    private func installEngineTap() throws {
-        engine.inputNode.removeTap(onBus: 0)
-        let format = engine.inputNode.outputFormat(forBus: 0)
-        engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
-            self?.deepgram.send(buffer)
+    private func deactivateAudioSession() {
+        DispatchQueue.global(qos: .utility).async {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
+    }
+
+    // MARK: - Elapsed Time (Interruption-Aware)
+
+    private func computeElapsed() -> TimeInterval {
+        guard let start = startDate else { return 0 }
+        if isPausedByInterruption {
+            return accumulatedBeforeInterruption
+        }
+        return accumulatedBeforeInterruption + Date().timeIntervalSince(
+            interruptionPausedDate != nil ? start : start
+        )
+    }
+
+    // MARK: - Interruption & Route Change Handling
+
+    private func observeAudioNotifications() {
+        let nc = NotificationCenter.default
+        nc.addObserver(
+            self,
+            selector: #selector(handleInterruption(_:)),
+            name: AVAudioSession.interruptionNotification,
+            object: nil
+        )
+        nc.addObserver(
+            self,
+            selector: #selector(handleRouteChange(_:)),
+            name: AVAudioSession.routeChangeNotification,
+            object: nil
+        )
+    }
+
+    private func removeAudioNotifications() {
+        let nc = NotificationCenter.default
+        nc.removeObserver(self, name: AVAudioSession.interruptionNotification, object: nil)
+        nc.removeObserver(self, name: AVAudioSession.routeChangeNotification, object: nil)
     }
 
     @objc private func handleInterruption(_ notification: Notification) {
         guard
             let info = notification.userInfo,
             let typeValue = info[AVAudioSessionInterruptionTypeKey] as? UInt,
-            let type = AVAudioSession.InterruptionType(rawValue: typeValue),
-            type == .began
+            let type = AVAudioSession.InterruptionType(rawValue: typeValue)
         else { return }
-        Task { @MainActor [weak self] in self?.stop() }
+
+        Task { @MainActor [weak self] in
+            guard let self, self.isRecording else { return }
+
+            switch type {
+            case .began:
+                // Pause gracefully: preserve transcript, freeze elapsed.
+                self.accumulatedBeforeInterruption = self.computeElapsed()
+                self.interruptionPausedDate = Date()
+                self.isPausedByInterruption = true
+                self.tearDownEngine()
+                self.updateLiveActivityState()
+
+            case .ended:
+                let shouldResume: Bool
+                if let optionsValue = info[AVAudioSessionInterruptionOptionKey] as? UInt {
+                    shouldResume = AVAudioSession.InterruptionOptions(rawValue: optionsValue)
+                        .contains(.shouldResume)
+                } else {
+                    shouldResume = true
+                }
+
+                if shouldResume {
+                    self.interruptionPausedDate = nil
+                    self.startDate = Date()
+                    self.isPausedByInterruption = false
+                    self.restartEngine()
+                    self.updateLiveActivityState()
+                }
+
+            @unknown default:
+                break
+            }
+        }
+    }
+
+    @objc private func handleRouteChange(_ notification: Notification) {
+        guard
+            let info = notification.userInfo,
+            let reasonValue = info[AVAudioSessionRouteChangeReasonKey] as? UInt,
+            let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue)
+        else { return }
+
+        Task { @MainActor [weak self] in
+            guard let self, self.isRecording, !self.isPausedByInterruption else { return }
+
+            switch reason {
+            case .oldDeviceUnavailable, .newDeviceAvailable:
+                // Audio route changed (e.g. AirPods removed/connected).
+                // Restart engine so the tap uses the new hardware format.
+                self.tearDownEngine()
+                self.restartEngine()
+
+            default:
+                break
+            }
+        }
+    }
+
+    // MARK: - Live Activity Lifecycle
+
+    private func startLiveActivity() {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+
+        let attributes = RecordingActivityAttributes(
+            sessionTitle: "Vinxa Recording",
+            startDate: startDate ?? Date()
+        )
+        let initialState = RecordingActivityAttributes.ContentState(
+            isRecording: true,
+            isInterrupted: false,
+            elapsedSeconds: 0,
+            latestSpeaker: nil,
+            latestSnippet: "Listening on-device..."
+        )
+
+        do {
+            currentActivity = try Activity.request(
+                attributes: attributes,
+                content: .init(state: initialState, staleDate: nil),
+                pushType: nil
+            )
+        } catch {
+            print("⚠️ Could not start Live Activity: \(error.localizedDescription)")
+        }
+    }
+
+    private func updateLiveActivityState() {
+        guard let activity = currentActivity else { return }
+
+        let snippet: String?
+        let speaker: String?
+        let activeLive = liveText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !activeLive.isEmpty {
+            snippet = activeLive.count > 60 ? "…" + String(activeLive.suffix(58)) : activeLive
+            speaker = lines.last?.speaker
+        } else if let lastLine = lines.last {
+            snippet = lastLine.text.count > 60 ? "…" + String(lastLine.text.suffix(58)) : lastLine.text
+            speaker = lastLine.speaker
+        } else {
+            snippet = isPausedByInterruption ? "Paused — interrupted" : "Listening on-device..."
+            speaker = nil
+        }
+
+        let state = RecordingActivityAttributes.ContentState(
+            isRecording: isRecording && !isPausedByInterruption,
+            isInterrupted: isPausedByInterruption,
+            elapsedSeconds: Int(elapsed),
+            latestSpeaker: speaker,
+            latestSnippet: snippet,
+            waveformLevels: latestWaveformLevels
+        )
+
+        Task {
+            await activity.update(.init(state: state, staleDate: nil))
+        }
+    }
+
+    private func throttledLiveActivitySnippetUpdate() {
+        let now = Date()
+        guard now.timeIntervalSince(lastSnippetUpdateDate) >= 0.40 else { return }
+        lastSnippetUpdateDate = now
+        lastWaveformUpdateDate = now
+        updateLiveActivityState()
+    }
+
+    private func handleAudioLevel(_ level: Double) {
+        let now = Date()
+        guard now.timeIntervalSince(lastWaveformUpdateDate) >= 0.40 else { return }
+        lastWaveformUpdateDate = now
+
+        // Shift bars and shape a symmetric-ish 6-bar curve responsive to current mic RMS.
+        var next = Array(latestWaveformLevels.dropFirst())
+        next.append(level)
+        let weights: [Double] = [0.65, 0.85, 1.0, 0.95, 0.8, 0.6]
+        latestWaveformLevels = zip(next, weights).map { bar, w in
+            min(1.0, max(0.18, (bar * 0.5 + level * 0.5) * w))
+        }
+        updateLiveActivityState()
+    }
+
+    private nonisolated static func computeNormalizedRMS(from buffer: AVAudioPCMBuffer) -> Double {
+        guard let channelData = buffer.floatChannelData?[0] else { return 0.18 }
+        let frameCount = Int(buffer.frameLength)
+        guard frameCount > 0 else { return 0.18 }
+
+        var sumSquares: Float = 0
+        let strideStep = max(1, frameCount / 256)
+        var samples = 0
+        var idx = 0
+        while idx < frameCount {
+            let s = channelData[idx]
+            sumSquares += s * s
+            samples += 1
+            idx += strideStep
+        }
+
+        let rms = sqrt(sumSquares / Float(max(1, samples)))
+        let db = 20 * log10(max(rms, 1e-6))
+        // Map -55 dB ... -10 dB to 0.18 ... 1.0
+        let normalized = Double((db + 55.0) / 45.0)
+        return min(1.0, max(0.18, normalized))
+    }
+
+    private func endLiveActivity() {
+        guard let activity = currentActivity else { return }
+        let finalState = RecordingActivityAttributes.ContentState(
+            isRecording: false,
+            isInterrupted: false,
+            elapsedSeconds: Int(elapsed),
+            latestSpeaker: nil,
+            latestSnippet: "Recording ended"
+        )
+        Task {
+            await activity.end(.init(state: finalState, staleDate: nil), dismissalPolicy: .immediate)
+        }
+        currentActivity = nil
+    }
+
+    /// Cleans up any orphaned Live Activities from a previous app launch / crash.
+    private func cleanUpStaleLiveActivities() {
+        Task {
+            for activity in Activity<RecordingActivityAttributes>.activities {
+                if activity.id != currentActivity?.id {
+                    await activity.end(nil, dismissalPolicy: .immediate)
+                }
+            }
+        }
     }
 }

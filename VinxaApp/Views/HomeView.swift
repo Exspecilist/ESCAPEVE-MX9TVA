@@ -9,6 +9,10 @@ struct HomeView: View {
     @Query(sort: \Session.createdAt, order: .reverse) private var sessions: [Session]
 
     @State private var recordingService = RecordingService()
+    @State private var downloadManager = ModelDownloadManager()
+    @State private var pipeline: MeetingProcessingPipeline?
+    @State private var showModelSetup = false
+    @State private var showSettings = false
     @State private var showRecording = false
     @State private var showPermissionAlert = false
     @State private var searchText = ""
@@ -72,8 +76,28 @@ struct HomeView: View {
             .fullScreenCover(isPresented: $showRecording) {
                 RecordingView(service: recordingService, onStop: saveSession)
             }
+            .sheet(isPresented: $showModelSetup) {
+                ModelSetupView(downloadManager: downloadManager) {
+                    showModelSetup = false
+                }
+            }
+            .sheet(isPresented: $showSettings) {
+                SettingsView(downloadManager: downloadManager)
+            }
+            .overlay {
+                if let pipeline, pipeline.isProcessing {
+                    ZStack {
+                        Color.black.opacity(0.65).ignoresSafeArea()
+                        ProcessingPipelineView(stage: pipeline.stage)
+                            .padding(24)
+                    }
+                }
+            }
         }
         .task {
+            if pipeline == nil {
+                pipeline = MeetingProcessingPipeline(downloadManager: downloadManager)
+            }
             await recordingService.requestPermissionsIfNeeded()
         }
     }
@@ -146,20 +170,35 @@ struct HomeView: View {
 
             Spacer()
 
-            // Search toggle icon button
-            Button {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                    isSearchActive.toggle()
-                    if !isSearchActive { searchText = "" }
+            HStack(spacing: 10) {
+                // Search toggle icon button
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        isSearchActive.toggle()
+                        if !isSearchActive { searchText = "" }
+                    }
+                } label: {
+                    Image(systemName: isSearchActive ? "xmark" : "magnifyingglass")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.75))
+                        .frame(width: 36, height: 36)
+                        .background(Color.white.opacity(0.06))
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(Color.white.opacity(0.1), lineWidth: 1))
                 }
-            } label: {
-                Image(systemName: isSearchActive ? "xmark" : "magnifyingglass")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.75))
-                    .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.06))
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(Color.white.opacity(0.1), lineWidth: 1))
+
+                // Settings button
+                Button {
+                    showSettings = true
+                } label: {
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.75))
+                        .frame(width: 36, height: 36)
+                        .background(Color.white.opacity(0.06))
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(Color.white.opacity(0.1), lineWidth: 1))
+                }
             }
         }
     }
@@ -336,6 +375,21 @@ struct HomeView: View {
             Text("One-handed thumb zone · On-device Neural Engine")
                 .font(.system(size: 11, weight: .regular))
                 .foregroundStyle(VinxaTheme.textMuted)
+
+            #if DEBUG
+            Button {
+                runSampleAudioTest()
+            } label: {
+                Label("Test Sample Audio", systemImage: "waveform.badge.magnifyingglass")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(VinxaTheme.textTeal)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(VinxaTheme.teal.opacity(0.12))
+                    .clipShape(Capsule())
+            }
+            .padding(.top, 4)
+            #endif
         }
     }
 
@@ -363,6 +417,35 @@ struct HomeView: View {
             UIApplication.shared.open(url)
         }
     }
+
+    #if DEBUG
+    private func runSampleAudioTest() {
+        guard downloadManager.areAllModelsReady else {
+            showModelSetup = true
+            return
+        }
+        guard let pipeline,
+              let sampleURL = Bundle.main.url(forResource: "sample_meeting", withExtension: "wav") else {
+            print("❌ sample_meeting.wav not found in app bundle")
+            return
+        }
+
+        Task {
+            do {
+                let session = Session(title: "Sample Meeting Test")
+                modelContext.insert(session)
+                try await pipeline.processAndSave(
+                    audioURL: sampleURL,
+                    into: session,
+                    modelContext: modelContext
+                )
+                print("✅ Saved sample session with \(session.lines.count) segments")
+            } catch {
+                print("❌ Sample pipeline failed: \(error.localizedDescription)")
+            }
+        }
+    }
+    #endif
 }
 
 // MARK: - Figma Session Card Component

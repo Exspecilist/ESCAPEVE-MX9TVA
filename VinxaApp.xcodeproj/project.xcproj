@@ -10,6 +10,27 @@
       "Base",
     ],
   },
+  "packages": [
+    {
+      "kind": "remote",
+      "repository": "https://github.com/argmaxinc/WhisperKit",
+      "version": {
+        "up-to-next-major-version": "1.0.0",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/ml-explore/mlx-swift",
+      "version": {
+        "up-to-next-major-version": "0.29.1",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/ml-explore/mlx-swift-examples",
+      "version": {
+        "up-to-next-major-version": "2.29.1",
+      },
+    },
+  ],
   "files": [
     {
       "kind": "folder",
@@ -26,10 +47,27 @@
         },
       ],
     }, {
+      "kind": "folder",
+      "path": "VinxaRecordingWidget",
+      "target-membership": [
+        "VinxaRecordingWidgetExtension",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "VinxaRecordingWidgetExtension",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    },
+    { "kind": "group", "name": "Frameworks" },
+    {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/VinxaApp.app", "id": "6A41AD8E30B2E51D00A29C34", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/VinxaRecordingWidgetExtension.appex", "id": "6A41ADBE30B2E51D00A29C35", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "VinxaApp/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
@@ -39,10 +77,38 @@
       "id": "6A41AD8D30B2E51D00A29C34",
       "product": "Products/VinxaApp.app",
       "product-type": "application",
+      "dependencies": [
+        "VinxaRecordingWidgetExtension",
+        "VinxaRecordingWidgetExtension",
+      ],
       "build-phases": [
         "compile-sources",
         "frameworks",
         "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
+      ],
+      "package-product-members": [
+        {
+          "package": "WhisperKit",
+          "product-name": "WhisperKit",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "mlx-swift",
+          "product-name": "MLX",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "mlx-swift-examples",
+          "product-name": "MLXLLM",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "mlx-swift-examples",
+          "product-name": "MLXLMCommon",
+          "build-phase": { "build-phase": "frameworks" },
+        },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
@@ -55,6 +121,7 @@
         "INFOPLIST_FILE": "VinxaApp/Info.plist",
         "INFOPLIST_KEY_NSMicrophoneUsageDescription": "Vinxa records meetings so it can transcribe them",
         "INFOPLIST_KEY_NSSpeechRecognitionUsageDescription": "Vinxa transcribes the conversation live.",
+        "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
@@ -69,6 +136,42 @@
         "PRODUCT_BUNDLE_IDENTIFIER": "com.Ansh.VinxaApp",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
+        "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "5.0",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+      },
+    }, {
+      "name": "VinxaRecordingWidgetExtension",
+      "id": "6A41ADBD30B2E51D00A29C35",
+      "product": "Products/VinxaRecordingWidgetExtension.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "1",
+        "DEVELOPMENT_TEAM": "HG35NF46U9",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "VinxaRecordingWidget/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Vinxa Recording",
+        "INFOPLIST_KEY_NSHumanReadableCopyright": "",
+        "IPHONEOS_DEPLOYMENT_TARGET": "17.6",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "MARKETING_VERSION": "1.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.Ansh.VinxaApp.VinxaRecordingWidget",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SKIP_INSTALL": "YES",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_EMIT_LOC_STRINGS": "YES",

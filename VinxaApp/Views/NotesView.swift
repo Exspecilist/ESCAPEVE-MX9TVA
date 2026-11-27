@@ -11,6 +11,7 @@ struct NotesView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var gemini = GeminiService()
+    @State private var downloadManager = ModelDownloadManager()
     @State private var summaryState: SummaryState = .idle
     @State private var pdfItem: IdentifiableURL? = nil
 
@@ -344,10 +345,45 @@ struct NotesView: View {
     private func generateSummary() async {
         summaryState = .loading
         do {
-            let result = try await gemini.generateSummary(for: session)
-            session.summaryText = result.summary
-            session.decisions = result.decisions
-            session.actionItems = result.actionItems
+            downloadManager.checkModelStatus()
+            let engine = AppSettings.shared.summarizationEngine
+
+            switch engine {
+            case .onDeviceLLM:
+                guard downloadManager.llmStatus.isReady else {
+                    throw NSError(
+                        domain: "Vinxa",
+                        code: 20,
+                        userInfo: [NSLocalizedDescriptionKey: "Local LLM not downloaded. Open Settings to download it or switch to Cloud/Apple NLP."]
+                    )
+                }
+                let segments: [TranscribedSegment] = session.lines.enumerated().map { idx, line in
+                    let nextTime = idx + 1 < session.lines.count
+                        ? session.lines[idx + 1].timestamp
+                        : max(line.timestamp, session.duration)
+                    return TranscribedSegment(
+                        id: line.id,
+                        speakerId: line.speaker ?? "Speaker 0",
+                        text: line.text,
+                        startTime: line.timestamp,
+                        endTime: nextTime
+                    )
+                }
+                let localService = LocalSummarizationService(
+                    modelDirectory: downloadManager.llmModelDirectory
+                )
+                let result = try await localService.generateSummary(segments: segments)
+                session.summaryText = result.overview
+                session.decisions = result.keyDecisions
+                session.actionItems = result.actionItems.map(\.formattedDescription)
+
+            case .cloudGemini, .appleNLP:
+                let result = try await gemini.generateSummary(for: session)
+                session.summaryText = result.summary
+                session.decisions = result.decisions
+                session.actionItems = result.actionItems
+            }
+
             try? modelContext.save()
             summaryState = .ready
         } catch {
