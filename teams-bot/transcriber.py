@@ -25,7 +25,7 @@ from faster_whisper import WhisperModel
 
 SAMPLE_RATE = 16000
 CHUNK_SECONDS = 4.0
-RMS_THRESHOLD = 0.008  # Skip silent chunks
+RMS_THRESHOLD = 0.0015  # Skip only true silence
 
 
 def resolve_input_device(preferred_name: str | None) -> int | None:
@@ -54,6 +54,9 @@ def main() -> None:
             flush=True,
         )
         sys.stderr.write("BlackHole audio device not found; using default input.\n")
+    else:
+        dev_name = sd.query_devices(device_idx)["name"]
+        sys.stderr.write(f"Capturing audio from device #{device_idx}: {dev_name}\n")
 
     sys.stderr.write(f"Loading faster-whisper model '{args.model}'...\n")
     model = WhisperModel(args.model, device="cpu", compute_type="int8")

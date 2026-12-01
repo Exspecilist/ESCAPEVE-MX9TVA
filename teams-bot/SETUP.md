@@ -97,9 +97,10 @@ lsof -ti :8787 | xargs kill -9
 
 1. Open **VinxaApp** → tap the **Teams Bot** button (`person.wave.2` / Teams Bot page).
 2. Enter your Mac's URL (`http://<mac-ip>:8787`) and tap **Test** → should show **Connected**.
-3. Paste a **Microsoft Teams meeting link** and tap **Send Bot to Meeting**.
-4. In Teams, **Admit** `"Vinxa AI NoteTaker"` from the lobby (if lobby is enabled).
+3. Paste a **Microsoft Teams or Google Meet link** (`https://meet.google.com/...`) and tap **Send Bot to Meeting**.
+4. Admit `"Vinxa AI NoteTaker"` from the lobby (if lobby / Ask to join is enabled).
    - The recording timer (`00:00`) starts automatically as soon as the bot enters the call (`in_call`), with camera and mic **OFF**.
+   - **Google Meet Note:** Google Meet works with the exact same BlackHole + `node bot.js` setup. If you sign into a Google account once in the bot's Chrome window, your session is persisted in `teams-bot/.chrome-profile` across restarts.
 5. Tap **End & Summarize** when finished to leave the call and save the AI summary + transcript as a `Session` in `VinxaApp`.
 
 ---

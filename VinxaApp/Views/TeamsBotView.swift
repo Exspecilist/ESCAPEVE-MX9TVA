@@ -39,7 +39,7 @@ struct TeamsBotView: View {
                 .padding(20)
             }
         }
-        .navigationTitle("Teams Bot")
+        .navigationTitle("Meeting Bot")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(VinxaTheme.background, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
@@ -122,7 +122,7 @@ struct TeamsBotView: View {
                 Image(systemName: "video.badge.waveform")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(VinxaTheme.teal)
-                Text("Join Microsoft Teams")
+                Text("Join Teams or Google Meet")
                     .font(.headline)
                     .foregroundStyle(VinxaTheme.textPrimary)
             }
@@ -132,7 +132,7 @@ struct TeamsBotView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(VinxaTheme.textSecondary)
 
-                TextField("https://teams.microsoft.com/l/meetup-join/...", text: $meetingURL)
+                TextField("Paste Microsoft Teams or Google Meet link", text: $meetingURL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
@@ -224,7 +224,7 @@ struct TeamsBotView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         if botService.liveLines.isEmpty {
-                            Text("Waiting for speech from Teams…")
+                            Text("Waiting for speech from meeting…")
                                 .font(.caption)
                                 .foregroundStyle(VinxaTheme.textMuted)
                                 .padding(.vertical, 12)
@@ -302,7 +302,8 @@ struct TeamsBotView: View {
         defer { isSummarizing = false }
 
         let now = Date()
-        let title = "Teams – \(now.formatted(date: .abbreviated, time: .shortened))"
+        let prefix = meetingURL.lowercased().contains("meet.google.com") ? "Meet" : "Teams"
+        let title = "\(prefix) – \(now.formatted(date: .abbreviated, time: .shortened))"
         let session = Session(
             title: title,
             createdAt: now,

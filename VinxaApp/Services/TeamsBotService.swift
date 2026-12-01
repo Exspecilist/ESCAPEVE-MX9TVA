@@ -28,7 +28,7 @@ enum TeamsBotState: String, Equatable {
         case .idle:    return "Idle"
         case .joining: return "Joining…"
         case .lobby:   return "Waiting in Lobby…"
-        case .inCall:  return "Listening in Teams"
+        case .inCall:  return "Listening in Meeting"
         case .error:   return "Bot Error"
         }
     }
@@ -79,6 +79,13 @@ final class TeamsBotService {
             if let decoded = try? JSONDecoder().decode(HealthResponse.self, from: data),
                let state = TeamsBotState(rawValue: decoded.botState) {
                 botState = state
+                if state.isActiveSession && webSocketTask == nil {
+                    connectWebSocket()
+                    if sessionStartDate == nil {
+                        sessionStartDate = Date()
+                    }
+                    startElapsedTimer()
+                }
             }
             connectionStatus = .connected
         } catch {
@@ -91,7 +98,7 @@ final class TeamsBotService {
     func joinMeeting(meetingURL: String, botName: String) async {
         let trimmedURL = meetingURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedURL.isEmpty else {
-            errorMessage = "Please paste a Microsoft Teams meeting URL."
+            errorMessage = "Please paste a Microsoft Teams or Google Meet URL."
             return
         }
         guard let url = endpointURL("/join") else {
