@@ -189,6 +189,10 @@ final class AppSettings {
         didSet { defaults.set(executiveRewriteEnabled, forKey: Keys.executiveRewriteEnabled) }
     }
 
+    var teamsBotServerURL: String {
+        didSet { defaults.set(teamsBotServerURL, forKey: Keys.teamsBotServerURL) }
+    }
+
     var transcriptionEngine: TranscriptionEngine {
         didSet { defaults.set(transcriptionEngine.rawValue, forKey: Keys.transcriptionEngine) }
     }
@@ -214,6 +218,7 @@ final class AppSettings {
         static let captureMode = "vinxa.captureMode"
         static let censorMode = "vinxa.censorMode"
         static let executiveRewriteEnabled = "vinxa.executiveRewriteEnabled"
+        static let teamsBotServerURL = "vinxa.teamsBotServerURL"
         static let transcriptionEngine = "vinxa.transcriptionEngine"
         static let summarizationEngine = "vinxa.summarizationEngine"
         static let whisperModel = "vinxa.selectedWhisperModel"
@@ -243,6 +248,9 @@ final class AppSettings {
         } else {
             self.executiveRewriteEnabled = defaults.bool(forKey: Keys.executiveRewriteEnabled)
         }
+
+        let storedBotURL = defaults.string(forKey: Keys.teamsBotServerURL) ?? ""
+        self.teamsBotServerURL = storedBotURL.isEmpty ? "http://127.0.0.1:8787" : storedBotURL
 
         let tRaw = defaults.string(forKey: Keys.transcriptionEngine) ?? ""
         self.transcriptionEngine = TranscriptionEngine(rawValue: tRaw) ?? .onDevice

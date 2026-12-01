@@ -205,6 +205,17 @@ struct HomeView: View {
             Spacer()
 
             HStack(spacing: 10) {
+                // Dedicated Teams Bot Listener page
+                NavigationLink(destination: TeamsBotView()) {
+                    Image(systemName: "video.badge.waveform")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(VinxaTheme.teal)
+                        .frame(width: 36, height: 36)
+                        .background(VinxaTheme.teal.opacity(0.12))
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(VinxaTheme.teal.opacity(0.28), lineWidth: 1))
+                }
+
                 // Search toggle icon button
                 Button {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {

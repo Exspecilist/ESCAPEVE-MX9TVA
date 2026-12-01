@@ -19,3 +19,8 @@ DerivedData/
 # ── macOS ──────────────────────────────────────────────────────────────────────
 .DS_Store
 *.DS_Store
+
+# ── Teams Bot companion dependencies ───────────────────────────────────────────
+teams-bot/node_modules/
+teams-bot/.venv/
+teams-bot/__pycache__/
