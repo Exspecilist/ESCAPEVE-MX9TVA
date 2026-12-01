@@ -20,6 +20,8 @@ struct SettingsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
                         accountSection
+                        enterpriseCleanModeSection
+                        quickTriggersSection
                         recordingPrivacySection
                         transcriptionSection
                         summarizationSection
@@ -133,6 +135,122 @@ struct SettingsView: View {
             return settings.userEmail ?? "Signed in with Google"
         case .guest, .none:
             return "Recordings stay 100% local on your iPhone"
+        }
+    }
+
+    private var enterpriseCleanModeSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader("ENTERPRISE CLEAN MODE", icon: "shield.checkered")
+
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Censor Style")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(VinxaTheme.textPrimary)
+
+                    Picker("Censor Style", selection: $settings.censorMode) {
+                        ForEach(CensorMode.allCases) { mode in
+                            Text(mode.shortLabel).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Text("Filters profanity in live captions, saved notes, and PDF exports.")
+                        .font(.caption)
+                        .foregroundStyle(VinxaTheme.textSecondary)
+                }
+
+                Divider()
+                    .overlay(VinxaTheme.cardBorder)
+
+                Toggle(isOn: $settings.executiveRewriteEnabled) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Professional CRM Rewrite")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(VinxaTheme.textPrimary)
+                        Text("Neutralizes profanity & heated slang into executive business language in AI summaries")
+                            .font(.caption)
+                            .foregroundStyle(VinxaTheme.textSecondary)
+                    }
+                }
+                .tint(VinxaTheme.teal)
+            }
+            .padding(16)
+            .background(VinxaTheme.cardBackground)
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(VinxaTheme.cardBorder, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    private var quickTriggersSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader("QUICK TRIGGERS (BACK TAP & ACTION BUTTON)", icon: "hand.tap.fill")
+
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Capture Mode")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(VinxaTheme.textPrimary)
+
+                    Picker("Capture Mode", selection: $settings.captureMode) {
+                        ForEach(CaptureMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Text(settings.captureMode.subtitle)
+                        .font(.caption)
+                        .foregroundStyle(VinxaTheme.textSecondary)
+                }
+
+                Divider()
+                    .overlay(VinxaTheme.cardBorder)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Bind Back Tap in 3 Steps")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(VinxaTheme.textPrimary)
+
+                    quickStepRow(number: "1", text: "Open iOS Settings → Accessibility → Touch → Back Tap")
+                    quickStepRow(number: "2", text: "Choose Double Tap → Start Vinxa Recording")
+                    quickStepRow(number: "3", text: "Choose Triple Tap → Stop Vinxa Recording")
+                }
+
+                Button {
+                    if let url = URL(string: "shortcuts://") {
+                        UIApplication.shared.open(url)
+                    }
+                } label: {
+                    Label("Open Shortcuts App", systemImage: "square.grid.2x2.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(VinxaTheme.brandGradient)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(SquishButtonStyle())
+            }
+            .padding(16)
+            .background(VinxaTheme.cardBackground)
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(VinxaTheme.cardBorder, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    private func quickStepRow(number: String, text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text(number)
+                .font(.caption2.bold())
+                .foregroundStyle(.black)
+                .frame(width: 18, height: 18)
+                .background(VinxaTheme.teal)
+                .clipShape(Circle())
+
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(VinxaTheme.textSecondary)
         }
     }
 

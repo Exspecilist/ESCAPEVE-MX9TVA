@@ -10,12 +10,15 @@ struct HomeView: View {
 
     @State private var recordingService = RecordingService()
     @State private var downloadManager = ModelDownloadManager()
+    @State private var coordinator = QuickRecordingCoordinator.shared
     @State private var pipeline: MeetingProcessingPipeline?
     @State private var showModelSetup = false
     @State private var showSettings = false
     @State private var showRecording = false
     @State private var showRecordingConsent = false
     @State private var showPermissionAlert = false
+    @State private var sessionToRename: Session? = nil
+    @State private var renameText = ""
     @State private var searchText = ""
     @State private var isSearchActive = false
 
@@ -83,6 +86,23 @@ struct HomeView: View {
                     recordingService.start()
                 }
             }
+            .alert("Rename Recording", isPresented: Binding(
+                get: { sessionToRename != nil },
+                set: { if !$0 { sessionToRename = nil } }
+            )) {
+                TextField("Meeting Title", text: $renameText)
+                Button("Cancel", role: .cancel) {
+                    sessionToRename = nil
+                }
+                Button("Save") {
+                    let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if let target = sessionToRename, !trimmed.isEmpty {
+                        target.title = trimmed
+                        try? modelContext.save()
+                    }
+                    sessionToRename = nil
+                }
+            }
             .sheet(isPresented: $showModelSetup) {
                 ModelSetupView(downloadManager: downloadManager) {
                     showModelSetup = false
@@ -106,6 +126,13 @@ struct HomeView: View {
                 pipeline = MeetingProcessingPipeline(downloadManager: downloadManager)
             }
             await recordingService.requestPermissionsIfNeeded()
+            handlePendingQuickRecordIntent()
+        }
+        .onChange(of: coordinator.pendingStart) { _, _ in
+            handlePendingQuickRecordIntent()
+        }
+        .onChange(of: coordinator.pendingStop) { _, _ in
+            handlePendingQuickStopIntent()
         }
     }
 
@@ -249,6 +276,12 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
+                        Button {
+                            startRenaming(session)
+                        } label: {
+                            Label("Rename", systemImage: "pencil")
+                        }
+
                         Button(role: .destructive) {
                             deleteSession(session)
                         } label: {
@@ -408,13 +441,47 @@ struct HomeView: View {
     // MARK: - Actions
 
     private func saveSession(lines: [TranscriptLine], duration: TimeInterval) {
+        let baseTitle = Session.defaultTitle(for: Date())
+        let title = AppSettings.shared.captureMode == .enterpriseMeeting
+            ? "[Enterprise] \(baseTitle)"
+            : baseTitle
         let session = Session(
+            title: title,
             createdAt: Date(),
             duration: duration,
-            lines: lines
+            lines: lines,
+            censorModeRaw: AppSettings.shared.censorMode.rawValue
         )
         modelContext.insert(session)
         try? modelContext.save()
+    }
+
+    private func handlePendingQuickRecordIntent() {
+        guard coordinator.pendingStart else { return }
+        coordinator.consumeStart()
+        guard recordingService.permissionError == nil else {
+            showPermissionAlert = true
+            return
+        }
+        if !recordingService.isRecording {
+            showRecording = true
+            recordingService.start()
+        }
+    }
+
+    private func handlePendingQuickStopIntent() {
+        guard coordinator.pendingStop else { return }
+        coordinator.consumeStop()
+        if recordingService.isRecording {
+            let result = recordingService.stop()
+            saveSession(lines: result.lines, duration: result.duration)
+            showRecording = false
+        }
+    }
+
+    private func startRenaming(_ session: Session) {
+        sessionToRename = session
+        renameText = session.title
     }
 
     private func deleteSession(_ session: Session) {
@@ -444,7 +511,10 @@ struct HomeView: View {
 
         Task {
             do {
-                let session = Session(title: "Sample Meeting Test")
+                let session = Session(
+                    title: "Sample Meeting Test",
+                    censorModeRaw: AppSettings.shared.censorMode.rawValue
+                )
                 modelContext.insert(session)
                 try await pipeline.processAndSave(
                     audioURL: sampleURL,
@@ -487,6 +557,15 @@ private struct FigmaSessionCard: View {
                     Text("\(speakerCount) speaker\(speakerCount == 1 ? "" : "s")")
                         .font(.system(size: 12))
                         .foregroundStyle(VinxaTheme.textSecondary)
+
+                    if session.censorMode != .off {
+                        Text("Clean: \(session.censorMode.shortLabel)")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(VinxaTheme.teal)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(VinxaTheme.teal.opacity(0.1), in: Capsule())
+                    }
                 }
             }
 

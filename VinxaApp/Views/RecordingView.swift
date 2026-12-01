@@ -9,6 +9,7 @@ struct RecordingView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var pulseScale: CGFloat = 1.0
+    @State private var enterpriseConsentConfirmed = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -22,6 +23,12 @@ struct RecordingView: View {
             consentBanner
                 .padding(.horizontal, 20)
                 .padding(.bottom, 8)
+
+            if AppSettings.shared.captureMode == .enterpriseMeeting {
+                enterpriseConsentPill
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 8)
+            }
 
             // Center Live Transcript Feed
             transcriptSection
@@ -92,6 +99,16 @@ struct RecordingView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .tracking(-0.3)
                     .foregroundStyle(VinxaTheme.textPrimary)
+
+                if AppSettings.shared.censorMode != .off {
+                    Text("Clean Mode")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(VinxaTheme.teal)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(VinxaTheme.teal.opacity(0.12), in: Capsule())
+                        .overlay(Capsule().stroke(VinxaTheme.teal.opacity(0.28), lineWidth: 0.8))
+                }
             }
 
             Spacer()
@@ -143,10 +160,14 @@ struct RecordingView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(service.lines) { line in
+                            let displayText = ProfanityFilterService.censor(
+                                line.text,
+                                mode: AppSettings.shared.censorMode
+                            ).text
                             FigmaTranscriptRow(
                                 timestamp: line.timestamp,
                                 speaker: line.speaker,
-                                text: line.text,
+                                text: displayText,
                                 isLive: false
                             )
                             .id(line.id)
@@ -155,10 +176,14 @@ struct RecordingView: View {
 
                         // Live In-Progress Text
                         if !service.liveText.isEmpty {
+                            let displayLive = ProfanityFilterService.censor(
+                                service.liveText,
+                                mode: AppSettings.shared.censorMode
+                            ).text
                             FigmaTranscriptRow(
                                 timestamp: service.elapsed,
                                 speaker: nil,
-                                text: service.liveText,
+                                text: displayLive,
                                 isLive: true
                             )
                             .id("live-cursor")
@@ -227,6 +252,37 @@ struct RecordingView: View {
             }
             .buttonStyle(SquishButtonStyle())
         }
+    }
+
+    private var enterpriseConsentPill: some View {
+        Button {
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                enterpriseConsentConfirmed.toggle()
+                AppSettings.shared.hasAcceptedRecordingConsent = enterpriseConsentConfirmed
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: enterpriseConsentConfirmed ? "checkmark.shield.fill" : "shield.lefthalf.filled")
+                    .font(.system(size: 12, weight: .semibold))
+                Text(enterpriseConsentConfirmed ? "Consent Confirmed" : "Tap to Confirm Participant Consent")
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(enterpriseConsentConfirmed ? VinxaTheme.teal : Color.orange)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity)
+            .background(
+                (enterpriseConsentConfirmed ? VinxaTheme.teal : Color.orange).opacity(0.12)
+            )
+            .clipShape(Capsule())
+            .overlay(
+                Capsule().stroke(
+                    (enterpriseConsentConfirmed ? VinxaTheme.teal : Color.orange).opacity(0.35),
+                    lineWidth: 1
+                )
+            )
+        }
+        .buttonStyle(SquishButtonStyle())
     }
 
     private func startPulse() {

@@ -14,6 +14,17 @@ struct NotesView: View {
     @State private var downloadManager = ModelDownloadManager()
     @State private var summaryState: SummaryState = .idle
     @State private var pdfItem: IdentifiableURL? = nil
+    @State private var showRenameAlert = false
+    @State private var renameText = ""
+
+    private var activeCensorMode: CensorMode {
+        session.censorMode
+    }
+
+    private var filteredWordCount: Int {
+        let mode = activeCensorMode == .off ? CensorMode.masked : activeCensorMode
+        return ProfanityFilterService.totalFilteredCount(in: session.lines, mode: mode)
+    }
 
     var body: some View {
         ScrollView {
@@ -72,6 +83,17 @@ struct NotesView: View {
         .sheet(item: $pdfItem) { item in
             ShareSheet(url: item.url)
         }
+        .alert("Rename Recording", isPresented: $showRenameAlert) {
+            TextField("Meeting Title", text: $renameText)
+            Button("Cancel", role: .cancel) { }
+            Button("Save") {
+                let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    session.title = trimmed
+                    try? modelContext.save()
+                }
+            }
+        }
         .task {
             if session.summaryText == nil && !session.lines.isEmpty {
                 await generateSummary()
@@ -121,10 +143,23 @@ struct NotesView: View {
 
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Meeting Title", text: $session.title)
-                .font(.system(size: 24, weight: .bold))
-                .tracking(-0.4)
-                .foregroundStyle(VinxaTheme.textPrimary)
+            Button {
+                renameText = session.title
+                showRenameAlert = true
+            } label: {
+                HStack(spacing: 8) {
+                    Text(session.title)
+                        .font(.system(size: 24, weight: .bold))
+                        .tracking(-0.4)
+                        .foregroundStyle(VinxaTheme.textPrimary)
+                        .multilineTextAlignment(.leading)
+
+                    Image(systemName: "pencil")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(VinxaTheme.textMuted)
+                }
+            }
+            .buttonStyle(.plain)
 
             HStack(spacing: 8) {
                 // Date label
@@ -149,6 +184,36 @@ struct NotesView: View {
                     .background(VinxaTheme.teal.opacity(0.08))
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(VinxaTheme.teal.opacity(0.25), lineWidth: 0.8))
+
+                // Per-recording Clean Mode Menu pill
+                Menu {
+                    ForEach(CensorMode.allCases) { mode in
+                        Button {
+                            session.censorMode = mode
+                            try? modelContext.save()
+                        } label: {
+                            if session.censorMode == mode {
+                                Label(mode.title, systemImage: "checkmark")
+                            } else {
+                                Text(mode.title)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: session.censorMode == .off ? "eye" : "shield.checkered")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text("Clean: \(session.censorMode.shortLabel)")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(session.censorMode == .off ? VinxaTheme.textSecondary : VinxaTheme.teal)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(
+                        (session.censorMode == .off ? Color.white : VinxaTheme.teal).opacity(0.1),
+                        in: Capsule()
+                    )
+                }
             }
         }
     }
@@ -206,8 +271,9 @@ struct NotesView: View {
 
             case .ready:
                 if let summary = session.summaryText, !summary.isEmpty {
+                    let displaySummary = ProfanityFilterService.censor(summary, mode: activeCensorMode).text
                     // Summary paragraph
-                    Text(summary)
+                    Text(displaySummary)
                         .font(.system(size: 14, weight: .regular))
                         .lineSpacing(3)
                         .foregroundStyle(VinxaTheme.textPrimary.opacity(0.92))
@@ -222,13 +288,14 @@ struct NotesView: View {
                                 .tracking(0.5)
 
                             ForEach(session.decisions, id: \.self) { decision in
+                                let displayDecision = ProfanityFilterService.censor(decision, mode: activeCensorMode).text
                                 HStack(alignment: .top, spacing: 8) {
                                     Image(systemName: "checkmark.circle.fill")
                                         .font(.system(size: 13))
                                         .foregroundStyle(VinxaTheme.teal)
                                         .padding(.top, 2)
 
-                                    Text(decision)
+                                    Text(displayDecision)
                                         .font(.system(size: 13))
                                         .foregroundStyle(VinxaTheme.textPrimary)
                                 }
@@ -247,13 +314,14 @@ struct NotesView: View {
                                 .tracking(0.5)
 
                             ForEach(session.actionItems, id: \.self) { item in
+                                let displayItem = ProfanityFilterService.censor(item, mode: activeCensorMode).text
                                 HStack(alignment: .top, spacing: 8) {
                                     Image(systemName: "square")
                                         .font(.system(size: 13))
                                         .foregroundStyle(VinxaTheme.lightViolet)
                                         .padding(.top, 2)
 
-                                    Text(item)
+                                    Text(displayItem)
                                         .font(.system(size: 13))
                                         .foregroundStyle(VinxaTheme.textPrimary)
                                 }
@@ -300,9 +368,46 @@ struct NotesView: View {
     @ViewBuilder
     private var transcriptSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Transcript")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(VinxaTheme.textPrimary)
+            HStack(spacing: 8) {
+                Text("Transcript")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(VinxaTheme.textPrimary)
+
+                if filteredWordCount > 0 {
+                    Text("\(filteredWordCount) filtered")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(activeCensorMode != .off ? VinxaTheme.teal : VinxaTheme.textMuted)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(
+                            (activeCensorMode != .off ? VinxaTheme.teal : Color.white).opacity(0.1),
+                            in: Capsule()
+                        )
+                }
+
+                Spacer()
+
+                Button {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                        session.censorMode = (session.censorMode == .off) ? .masked : .off
+                        try? modelContext.save()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: activeCensorMode != .off ? "shield.checkered" : "eye")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(activeCensorMode != .off ? "Clean" : "Original")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(activeCensorMode != .off ? VinxaTheme.teal : VinxaTheme.textSecondary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(
+                        (activeCensorMode != .off ? VinxaTheme.teal : Color.white).opacity(0.1),
+                        in: Capsule()
+                    )
+                }
+            }
 
             if session.lines.isEmpty {
                 Text("No transcript available.")
@@ -311,6 +416,10 @@ struct NotesView: View {
             } else {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     ForEach(session.lines) { line in
+                        let displayText = ProfanityFilterService.censor(
+                            line.text,
+                            mode: activeCensorMode
+                        ).text
                         HStack(alignment: .top, spacing: 10) {
                             Text(TimeFormat.mmss(line.timestamp))
                                 .font(.system(size: 11.5, weight: .regular, design: .monospaced))
@@ -327,7 +436,7 @@ struct NotesView: View {
                                         )
                                 }
 
-                                Text(line.text)
+                                Text(displayText)
                                     .font(.system(size: 14.5, weight: .medium))
                                     .lineSpacing(2.5)
                                     .foregroundStyle(VinxaTheme.textPrimary)

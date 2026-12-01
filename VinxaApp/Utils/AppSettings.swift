@@ -105,6 +105,51 @@ enum AuthMode: String, Codable, Equatable {
     case guest
 }
 
+nonisolated enum CensorMode: String, CaseIterable, Identifiable, Codable, Sendable {
+    case off
+    case masked
+    case redacted
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .off:      return "Off"
+        case .masked:   return "Masked (f***)"
+        case .redacted: return "Redacted"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .off:      return "Off"
+        case .masked:   return "Masked"
+        case .redacted: return "Redacted"
+        }
+    }
+}
+
+enum CaptureMode: String, CaseIterable, Identifiable {
+    case personalNote = "personalNote"
+    case enterpriseMeeting = "enterpriseMeeting"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .personalNote:      return "Personal Note"
+        case .enterpriseMeeting: return "Enterprise Meeting"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .personalNote:      return "Back Tap starts recording immediately with zero friction"
+        case .enterpriseMeeting: return "Shows 1-tap Consent Confirmed pill & tags saved sessions"
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class AppSettings {
@@ -132,6 +177,18 @@ final class AppSettings {
         didSet { defaults.set(alwaysAskBeforeRecording, forKey: Keys.alwaysAskBeforeRecording) }
     }
 
+    var captureMode: CaptureMode {
+        didSet { defaults.set(captureMode.rawValue, forKey: Keys.captureMode) }
+    }
+
+    var censorMode: CensorMode {
+        didSet { defaults.set(censorMode.rawValue, forKey: Keys.censorMode) }
+    }
+
+    var executiveRewriteEnabled: Bool {
+        didSet { defaults.set(executiveRewriteEnabled, forKey: Keys.executiveRewriteEnabled) }
+    }
+
     var transcriptionEngine: TranscriptionEngine {
         didSet { defaults.set(transcriptionEngine.rawValue, forKey: Keys.transcriptionEngine) }
     }
@@ -154,6 +211,9 @@ final class AppSettings {
         static let userEmail = "vinxa.userEmail"
         static let hasAcceptedRecordingConsent = "vinxa.hasAcceptedRecordingConsent"
         static let alwaysAskBeforeRecording = "vinxa.alwaysAskBeforeRecording"
+        static let captureMode = "vinxa.captureMode"
+        static let censorMode = "vinxa.censorMode"
+        static let executiveRewriteEnabled = "vinxa.executiveRewriteEnabled"
         static let transcriptionEngine = "vinxa.transcriptionEngine"
         static let summarizationEngine = "vinxa.summarizationEngine"
         static let whisperModel = "vinxa.selectedWhisperModel"
@@ -170,6 +230,18 @@ final class AppSettings {
             self.alwaysAskBeforeRecording = true
         } else {
             self.alwaysAskBeforeRecording = defaults.bool(forKey: Keys.alwaysAskBeforeRecording)
+        }
+
+        let cRaw = defaults.string(forKey: Keys.captureMode) ?? ""
+        self.captureMode = CaptureMode(rawValue: cRaw) ?? .personalNote
+
+        let censorRaw = defaults.string(forKey: Keys.censorMode) ?? ""
+        self.censorMode = CensorMode(rawValue: censorRaw) ?? .masked
+
+        if defaults.object(forKey: Keys.executiveRewriteEnabled) == nil {
+            self.executiveRewriteEnabled = true
+        } else {
+            self.executiveRewriteEnabled = defaults.bool(forKey: Keys.executiveRewriteEnabled)
         }
 
         let tRaw = defaults.string(forKey: Keys.transcriptionEngine) ?? ""

@@ -21,19 +21,28 @@ final class Session {
     var decisionsJSON: String?
     /// JSON-encoded [String] of action items.
     var actionItemsJSON: String?
+    /// Per-recording Clean Mode preference ("off", "masked", "redacted").
+    var censorModeRaw: String?
 
     init(
         id: UUID = UUID(),
         title: String = "",
         createdAt: Date = Date(),
         duration: TimeInterval = 0,
-        lines: [TranscriptLine] = []
+        lines: [TranscriptLine] = [],
+        censorModeRaw: String? = nil
     ) {
         self.id = id
         self.title = title.isEmpty ? Session.defaultTitle(for: createdAt) : title
         self.createdAt = createdAt
         self.duration = duration
         self.linesData = (try? JSONEncoder().encode(lines)) ?? Data()
+        self.censorModeRaw = censorModeRaw
+    }
+
+    var censorMode: CensorMode {
+        get { CensorMode(rawValue: censorModeRaw ?? "") ?? .masked }
+        set { censorModeRaw = newValue.rawValue }
     }
 
     // MARK: - Transcript lines
@@ -58,6 +67,10 @@ final class Session {
     // MARK: - Export
 
     var exportText: String {
+        exportText(censorMode: censorMode)
+    }
+
+    func exportText(censorMode: CensorMode) -> String {
         var parts: [String] = []
         parts.append("Meeting – \(createdAt.formatted(date: .long, time: .shortened))")
         parts.append("Duration: \(TimeFormat.mmss(duration))")
@@ -65,17 +78,21 @@ final class Session {
 
         if let summary = summaryText, !summary.isEmpty {
             parts.append("── Summary ──")
-            parts.append(summary)
+            parts.append(ProfanityFilterService.censor(summary, mode: censorMode).text)
             parts.append("")
 
             if !decisions.isEmpty {
                 parts.append("── Decisions ──")
-                decisions.forEach { parts.append("• \($0)") }
+                decisions.forEach {
+                    parts.append("• \(ProfanityFilterService.censor($0, mode: censorMode).text)")
+                }
                 parts.append("")
             }
             if !actionItems.isEmpty {
                 parts.append("── Action Items ──")
-                actionItems.forEach { parts.append("☐ \($0)") }
+                actionItems.forEach {
+                    parts.append("☐ \(ProfanityFilterService.censor($0, mode: censorMode).text)")
+                }
                 parts.append("")
             }
             parts.append("── Transcript ──")
@@ -83,7 +100,8 @@ final class Session {
 
         for line in lines {
             let speakerPrefix = line.speaker.map { "\($0): " } ?? ""
-            parts.append("[\(TimeFormat.mmss(line.timestamp))] \(speakerPrefix)\(line.text)")
+            let cleanLine = ProfanityFilterService.censor(line.text, mode: censorMode).text
+            parts.append("[\(TimeFormat.mmss(line.timestamp))] \(speakerPrefix)\(cleanLine)")
         }
         return parts.joined(separator: "\n")
     }
