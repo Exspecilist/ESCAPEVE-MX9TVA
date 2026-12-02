@@ -1,6 +1,5 @@
 // NotesView.swift
-// Rebuilt according to the Figma "Vinxa" design system.
-// Displays saved meeting session with AI Summary, Decisions, Action Items, and Transcript.
+// Coastal Scrapbook session notes — AI Summary, Decisions, Action Items, and Transcript.
 
 import SwiftUI
 import SwiftData
@@ -27,59 +26,38 @@ struct NotesView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                // Header Metadata & Editable Title
-                headerSection
+        ZStack {
+            ScrapbookBackground(showsLocalBadge: true)
+
+            VStack(spacing: 0) {
+                topNavBar
                     .padding(.horizontal, 20)
-                    .padding(.top, 14)
+                    .padding(.top, 10)
+                    .padding(.bottom, 6)
 
-                // AI Summary & Action Items Card
-                summaryCard
-                    .padding(.horizontal, 20)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        headerSection
+                            .padding(.horizontal, 20)
+                            .padding(.top, 6)
 
-                Divider()
-                    .overlay(Color.white.opacity(0.08))
-                    .padding(.horizontal, 20)
+                        summaryCard
+                            .padding(.horizontal, 20)
 
-                // Transcript Section
-                transcriptSection
-                    .padding(.horizontal, 20)
+                        Rectangle()
+                            .fill(AppTheme.inkPrimary.opacity(0.3))
+                            .frame(height: 1)
+                            .padding(.horizontal, 20)
 
-                Spacer(minLength: 40)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            ZStack {
-                VinxaTheme.background
-                ambientGlows
-            }
-            .ignoresSafeArea()
-        }
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(VinxaTheme.background, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
-        .toolbar {
-            ToolbarItemGroup(placement: .navigationBarTrailing) {
-                // PDF Export
-                Button {
-                    let url = PDFExportService.export(session: session)
-                    pdfItem = IdentifiableURL(url: url)
-                } label: {
-                    Image(systemName: "doc.richtext")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(VinxaTheme.teal)
-                }
+                        transcriptSection
+                            .padding(.horizontal, 20)
 
-                // Plain-Text Share
-                ShareLink(item: session.exportText) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.85))
+                        Spacer(minLength: 56)
+                    }
                 }
             }
         }
+        .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $pdfItem) { item in
             ShareSheet(url: item.url)
         }
@@ -103,40 +81,43 @@ struct NotesView: View {
         }
     }
 
-    // MARK: - Ambient Glows
+    // MARK: - Top Nav Bar
 
-    private var ambientGlows: some View {
-        ZStack {
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [VinxaTheme.teal.opacity(0.12), Color.clear],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 200
-                    )
-                )
-                .frame(width: 400, height: 400)
-                .blur(radius: 70)
-                .offset(x: -80, y: -200)
-                .allowsHitTesting(false)
+    private var topNavBar: some View {
+        HStack {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(AppTheme.inkPrimary)
+                    .frame(width: 40, height: 40)
+                    .inkCapsuleBorder(lineWidth: 1.5, fillColor: AppTheme.paperCard.opacity(0.85))
+            }
+            .buttonStyle(SquishButtonStyle())
 
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [VinxaTheme.violet.opacity(0.14), Color.clear],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 180
-                    )
-                )
-                .frame(width: 300, height: 300)
-                .blur(radius: 60)
-                .offset(x: 80, y: 120)
-                .allowsHitTesting(false)
+            Spacer()
+
+            HStack(spacing: 16) {
+                Button {
+                    let url = PDFExportService.export(session: session)
+                    pdfItem = IdentifiableURL(url: url)
+                } label: {
+                    Image(systemName: "doc.richtext")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(AppTheme.inkPrimary)
+                }
+
+                ShareLink(item: session.exportText) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(AppTheme.inkPrimary)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            .inkCapsuleBorder(lineWidth: 1.5, fillColor: AppTheme.paperCard.opacity(0.85))
         }
-        .clipped()
-        .allowsHitTesting(false)
     }
 
     // MARK: - Header Section
@@ -149,43 +130,33 @@ struct NotesView: View {
             } label: {
                 HStack(spacing: 8) {
                     Text(session.title)
-                        .font(.system(size: 24, weight: .bold))
-                        .tracking(-0.4)
-                        .foregroundStyle(VinxaTheme.textPrimary)
+                        .font(AppTheme.displayFont(24, bold: true))
+                        .foregroundStyle(AppTheme.inkPrimary)
                         .multilineTextAlignment(.leading)
 
                     Image(systemName: "pencil")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(VinxaTheme.textMuted)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(AppTheme.inkSecondary)
                 }
             }
             .buttonStyle(.plain)
 
             HStack(spacing: 8) {
-                // Date label
                 HStack(spacing: 4) {
                     Image(systemName: "calendar")
-                        .font(.system(size: 11))
+                        .font(.system(size: 11.5))
                     Text(session.createdAt, format: .dateTime.day().month().year().hour().minute())
-                        .font(.system(size: 12))
+                        .font(AppTheme.handFont(14))
                 }
-                .foregroundStyle(VinxaTheme.textSecondary)
+                .foregroundStyle(AppTheme.inkSecondary)
 
-                Text("•")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color.white.opacity(0.25))
-
-                // Duration badge
                 Text(TimeFormat.mmss(session.duration))
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(VinxaTheme.textTeal)
-                    .padding(.horizontal, 8)
+                    .font(AppTheme.monoFont(12))
+                    .foregroundStyle(AppTheme.inkPrimary)
+                    .padding(.horizontal, 9)
                     .padding(.vertical, 3)
-                    .background(VinxaTheme.teal.opacity(0.08))
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(VinxaTheme.teal.opacity(0.25), lineWidth: 0.8))
+                    .inkCapsuleBorder(lineWidth: 1.2, fillColor: AppTheme.paperCard.opacity(0.9))
 
-                // Per-recording Clean Mode Menu pill
                 Menu {
                     ForEach(CensorMode.allCases) { mode in
                         Button {
@@ -202,17 +173,32 @@ struct NotesView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: session.censorMode == .off ? "eye" : "shield.checkered")
-                            .font(.system(size: 10, weight: .semibold))
-                        Text("Clean: \(session.censorMode.shortLabel)")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text("Censor: \(session.censorMode.shortLabel)")
+                            .font(AppTheme.handFont(13))
+                            .lineLimit(1)
                     }
-                    .foregroundStyle(session.censorMode == .off ? VinxaTheme.textSecondary : VinxaTheme.teal)
-                    .padding(.horizontal, 8)
+                    .foregroundStyle(AppTheme.inkPrimary)
+                    .padding(.horizontal, 9)
                     .padding(.vertical, 3)
-                    .background(
-                        (session.censorMode == .off ? Color.white : VinxaTheme.teal).opacity(0.1),
-                        in: Capsule()
+                    .inkCapsuleBorder(
+                        lineWidth: 1.2,
+                        fillColor: session.censorMode == .off
+                            ? AppTheme.paperCard.opacity(0.85)
+                            : AppTheme.seaGlass.opacity(0.72)
                     )
+                }
+
+                if AzureSyncService.shared.isKeyUnlocked || session.syncStatus == .synced {
+                    Text(session.syncStatus.label)
+                        .font(AppTheme.handFont(12))
+                        .foregroundStyle(session.syncStatus == .synced ? AppTheme.deepOcean : AppTheme.coralReef)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .inkCapsuleBorder(
+                            lineWidth: 1.1,
+                            fillColor: (session.syncStatus == .synced ? AppTheme.seaGlass : AppTheme.coralReef).opacity(0.35)
+                        )
                 }
             }
         }
@@ -222,17 +208,16 @@ struct NotesView: View {
 
     @ViewBuilder
     private var summaryCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // Card Header
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 HStack(spacing: 6) {
                     Image(systemName: "sparkles")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(VinxaTheme.teal)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(AppTheme.inkPrimary)
 
                     Text("AI Summary")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(VinxaTheme.textPrimary)
+                        .font(AppTheme.handFont(20))
+                        .foregroundStyle(AppTheme.inkPrimary)
                 }
 
                 Spacer()
@@ -242,19 +227,18 @@ struct NotesView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 11.5, weight: .semibold))
                         Text("Regenerate")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(AppTheme.handFont(13.5))
                     }
-                    .foregroundStyle(VinxaTheme.teal)
-                    .padding(.horizontal, 9)
+                    .foregroundStyle(AppTheme.inkPrimary)
+                    .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(VinxaTheme.teal.opacity(0.1))
-                    .clipShape(Capsule())
+                    .inkCapsuleBorder(lineWidth: 1.2, fillColor: AppTheme.seaGlass.opacity(0.75))
                 }
+                .buttonStyle(SquishButtonStyle())
             }
 
-            // Card Body based on state
             switch summaryState {
             case .idle:
                 EmptyView()
@@ -262,68 +246,69 @@ struct NotesView: View {
             case .loading:
                 HStack(spacing: 12) {
                     ProgressView()
-                        .tint(VinxaTheme.teal)
+                        .tint(AppTheme.deepOcean)
                     Text("Generating summary & action items…")
-                        .font(.system(size: 13))
-                        .foregroundStyle(VinxaTheme.textSecondary)
+                        .font(AppTheme.handFont(15))
+                        .foregroundStyle(AppTheme.inkSecondary)
                 }
                 .padding(.vertical, 6)
 
             case .ready:
                 if let summary = session.summaryText, !summary.isEmpty {
                     let displaySummary = ProfanityFilterService.censor(summary, mode: activeCensorMode).text
-                    // Summary paragraph
                     Text(displaySummary)
-                        .font(.system(size: 14, weight: .regular))
+                        .font(AppTheme.handFont(16.5))
                         .lineSpacing(3)
-                        .foregroundStyle(VinxaTheme.textPrimary.opacity(0.92))
+                        .foregroundStyle(AppTheme.inkPrimary)
 
-                    // Decisions section
                     if !session.decisions.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Decisions")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(VinxaTheme.teal)
-                                .textCase(.uppercase)
-                                .tracking(0.5)
+                        VStack(alignment: .leading, spacing: 7) {
+                            Text("DECISIONS")
+                                .font(AppTheme.handFont(14))
+                                .foregroundStyle(AppTheme.deepOcean)
+                                .tracking(0.6)
 
                             ForEach(session.decisions, id: \.self) { decision in
                                 let displayDecision = ProfanityFilterService.censor(decision, mode: activeCensorMode).text
                                 HStack(alignment: .top, spacing: 8) {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(VinxaTheme.teal)
-                                        .padding(.top, 2)
+                                    ZStack {
+                                        Circle()
+                                            .fill(AppTheme.seaGlass.opacity(0.75))
+                                            .frame(width: 18, height: 18)
+                                            .overlay(Circle().stroke(AppTheme.inkPrimary, lineWidth: 1))
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 9.5, weight: .bold))
+                                            .foregroundStyle(AppTheme.inkPrimary)
+                                    }
+                                    .padding(.top, 2)
 
                                     Text(displayDecision)
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(VinxaTheme.textPrimary)
+                                        .font(AppTheme.handFont(15.5))
+                                        .foregroundStyle(AppTheme.inkPrimary)
                                 }
                             }
                         }
                         .padding(.top, 4)
                     }
 
-                    // Action Items section
                     if !session.actionItems.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Action Items")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(VinxaTheme.lightViolet)
-                                .textCase(.uppercase)
-                                .tracking(0.5)
+                        VStack(alignment: .leading, spacing: 7) {
+                            Text("ACTION ITEMS")
+                                .font(AppTheme.handFont(14))
+                                .foregroundStyle(AppTheme.coralReef)
+                                .tracking(0.6)
 
                             ForEach(session.actionItems, id: \.self) { item in
                                 let displayItem = ProfanityFilterService.censor(item, mode: activeCensorMode).text
                                 HStack(alignment: .top, spacing: 8) {
                                     Image(systemName: "square")
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(VinxaTheme.lightViolet)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(AppTheme.coralReef)
                                         .padding(.top, 2)
 
                                     Text(displayItem)
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(VinxaTheme.textPrimary)
+                                        .font(AppTheme.handFont(15.5))
+                                        .foregroundStyle(AppTheme.inkPrimary)
                                 }
                             }
                         }
@@ -331,57 +316,52 @@ struct NotesView: View {
                     }
                 } else {
                     Text("Summary and action items will appear after recording.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(VinxaTheme.textMuted)
+                        .font(AppTheme.handFont(15))
+                        .foregroundStyle(AppTheme.inkMuted)
                 }
 
             case .failed(let msg):
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Summary unavailable")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(VinxaTheme.textPrimary)
+                        .font(AppTheme.handFont(16))
+                        .foregroundStyle(AppTheme.inkPrimary)
 
                     Text(msg)
-                        .font(.system(size: 12))
-                        .foregroundStyle(VinxaTheme.textSecondary)
+                        .font(AppTheme.handFont(14))
+                        .foregroundStyle(AppTheme.inkSecondary)
 
                     Button("Retry") {
                         Task { await generateSummary() }
                     }
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(VinxaTheme.teal)
+                    .font(AppTheme.handFont(15))
+                    .foregroundStyle(AppTheme.deepOcean)
                     .padding(.top, 4)
                 }
             }
         }
         .padding(16)
-        .background(VinxaTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(VinxaTheme.cardBorder, lineWidth: 1)
-        )
+        .inkBorder(cornerRadius: 16, lineWidth: 1.6, fillColor: AppTheme.paperCard.opacity(0.9))
     }
 
     // MARK: - Transcript Section
 
     @ViewBuilder
     private var transcriptSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Text("Transcript")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(VinxaTheme.textPrimary)
+                    .font(AppTheme.handFont(20))
+                    .foregroundStyle(AppTheme.inkPrimary)
 
                 if filteredWordCount > 0 {
                     Text("\(filteredWordCount) filtered")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(activeCensorMode != .off ? VinxaTheme.teal : VinxaTheme.textMuted)
-                        .padding(.horizontal, 7)
+                        .font(AppTheme.handFont(12.5))
+                        .foregroundStyle(AppTheme.inkPrimary)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 2.5)
-                        .background(
-                            (activeCensorMode != .off ? VinxaTheme.teal : Color.white).opacity(0.1),
-                            in: Capsule()
+                        .inkCapsuleBorder(
+                            lineWidth: 1.1,
+                            fillColor: (activeCensorMode != .off ? AppTheme.steelSky : AppTheme.paperWarm).opacity(0.65)
                         )
                 }
 
@@ -397,22 +377,24 @@ struct NotesView: View {
                         Image(systemName: activeCensorMode != .off ? "shield.checkered" : "eye")
                             .font(.system(size: 11, weight: .semibold))
                         Text(activeCensorMode != .off ? "Clean" : "Original")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(AppTheme.handFont(13))
                     }
-                    .foregroundStyle(activeCensorMode != .off ? VinxaTheme.teal : VinxaTheme.textSecondary)
-                    .padding(.horizontal, 9)
+                    .foregroundStyle(AppTheme.inkPrimary)
+                    .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(
-                        (activeCensorMode != .off ? VinxaTheme.teal : Color.white).opacity(0.1),
-                        in: Capsule()
+                    .inkCapsuleBorder(
+                        lineWidth: 1.1,
+                        fillColor: activeCensorMode != .off
+                            ? AppTheme.seaGlass.opacity(0.7)
+                            : AppTheme.paperCard.opacity(0.85)
                     )
                 }
             }
 
             if session.lines.isEmpty {
                 Text("No transcript available.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(VinxaTheme.textMuted)
+                    .font(AppTheme.handFont(15))
+                    .foregroundStyle(AppTheme.inkMuted)
             } else {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     ForEach(session.lines) { line in
@@ -420,26 +402,35 @@ struct NotesView: View {
                             line.text,
                             mode: activeCensorMode
                         ).text
+
                         HStack(alignment: .top, spacing: 10) {
                             Text(TimeFormat.mmss(line.timestamp))
-                                .font(.system(size: 11.5, weight: .regular, design: .monospaced))
-                                .foregroundStyle(Color.white.opacity(0.38))
-                                .frame(width: 38, alignment: .leading)
+                                .font(AppTheme.monoFont(12))
+                                .foregroundStyle(AppTheme.inkPrimary)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .inkCapsuleBorder(lineWidth: 1, fillColor: AppTheme.steelSky.opacity(0.65))
                                 .padding(.top, 2)
 
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 if let speaker = line.speaker {
                                     Text(speaker)
-                                        .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(
-                                            speaker.contains("2") ? VinxaTheme.lightViolet : VinxaTheme.teal
+                                        .font(AppTheme.handFont(13.5))
+                                        .foregroundStyle(AppTheme.inkPrimary)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 1.5)
+                                        .inkCapsuleBorder(
+                                            lineWidth: 1,
+                                            fillColor: speaker.contains("2")
+                                                ? AppTheme.coralReef.opacity(0.45)
+                                                : AppTheme.seaGlass.opacity(0.65)
                                         )
                                 }
 
-                                Text(displayText)
-                                    .font(.system(size: 14.5, weight: .medium))
+                                Text(highlightedRedactedText(displayText))
+                                    .font(AppTheme.handFont(17))
                                     .lineSpacing(2.5)
-                                    .foregroundStyle(VinxaTheme.textPrimary)
+                                    .foregroundStyle(AppTheme.inkPrimary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -447,6 +438,16 @@ struct NotesView: View {
                 }
             }
         }
+    }
+
+    private func highlightedRedactedText(_ raw: String) -> AttributedString {
+        var attr = AttributedString(raw)
+        var searchStart = attr.startIndex
+        while let range = attr[searchStart...].range(of: "[REDACTED]") {
+            attr[range].backgroundColor = AppTheme.paperWarm
+            searchStart = range.upperBound
+        }
+        return attr
     }
 
     // MARK: - Action
@@ -495,6 +496,9 @@ struct NotesView: View {
 
             try? modelContext.save()
             summaryState = .ready
+            Task {
+                await AzureSyncService.shared.syncSession(session, context: modelContext)
+            }
         } catch {
             summaryState = .failed(error.localizedDescription)
         }

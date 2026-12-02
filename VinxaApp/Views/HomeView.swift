@@ -1,5 +1,5 @@
 // HomeView.swift
-// Rebuilt according to the Figma "Vinxa Recording Experience" design system.
+// Coastal Scrapbook Home Screen — empty beach-chair state, session cards, and torn-paper Record card.
 
 import SwiftUI
 import SwiftData
@@ -38,8 +38,8 @@ struct HomeView: View {
                 // Header Title Bar
                 headerBar
                     .padding(.horizontal, 20)
-                    .padding(.top, 12)
-                    .padding(.bottom, 12)
+                    .padding(.top, 10)
+                    .padding(.bottom, 10)
 
                 // Optional Search Bar
                 if isSearchActive {
@@ -57,19 +57,15 @@ struct HomeView: View {
                     sessionList
                 }
 
-                // Thumb-Reach Primary Record Trigger
+                // Thumb-Reach Torn-Paper Record Card
                 thumbZoneRecordButton
-                    .padding(.horizontal, 20)
-                    .padding(.top, 10)
-                    .padding(.bottom, 16)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 8)
+                    .padding(.bottom, 20)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
-                ZStack {
-                    VinxaTheme.background
-                    ambientBackdrop
-                }
-                .ignoresSafeArea()
+                ScrapbookBackground(showsLocalBadge: true)
             }
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top) {
@@ -114,7 +110,7 @@ struct HomeView: View {
             .overlay {
                 if let pipeline, pipeline.isProcessing {
                     ZStack {
-                        Color.black.opacity(0.65).ignoresSafeArea()
+                        Color.black.opacity(0.45).ignoresSafeArea()
                         ProcessingPipelineView(stage: pipeline.stage)
                             .padding(24)
                     }
@@ -125,6 +121,7 @@ struct HomeView: View {
             if pipeline == nil {
                 pipeline = MeetingProcessingPipeline(downloadManager: downloadManager)
             }
+            AzureSyncService.shared.attachModelContext(modelContext)
             await recordingService.requestPermissionsIfNeeded()
             handlePendingQuickRecordIntent()
         }
@@ -136,84 +133,36 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Ambient Backdrop
-
-    private var ambientBackdrop: some View {
-        ZStack {
-            // Top-left subtle teal glow
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [VinxaTheme.teal.opacity(0.18), Color.clear],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 160
-                    )
-                )
-                .frame(width: 280, height: 280)
-                .blur(radius: 60)
-                .offset(x: -80, y: -200)
-
-            // Bottom thumb-zone glow (Teal + Violet)
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [
-                            VinxaTheme.violet.opacity(0.24),
-                            VinxaTheme.teal.opacity(0.18),
-                            Color.clear
-                        ],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 160
-                    )
-                )
-                .frame(width: 280, height: 240)
-                .blur(radius: 50)
-                .offset(y: 260)
-        }
-        .clipped()
-        .allowsHitTesting(false)
-    }
-
     // MARK: - Header Bar
 
     private var headerBar: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                ZStack {
                     Text("Vinxa")
-                        .font(.system(size: 28, weight: .bold, design: .default))
-                        .tracking(-0.8)
-                        .foregroundStyle(VinxaTheme.textPrimary)
+                        .font(AppTheme.displayFont(34))
+                        .foregroundStyle(AppTheme.coralReef.opacity(0.55))
+                        .offset(x: 1.5, y: 1.8)
 
-                    // iOS 18 Glass badge
-                    Text("iOS 18")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(VinxaTheme.teal)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(VinxaTheme.teal.opacity(0.12), in: Capsule())
-                        .overlay(Capsule().stroke(VinxaTheme.teal.opacity(0.25), lineWidth: 0.8))
+                    Text("Vinxa")
+                        .font(AppTheme.displayFont(34))
+                        .foregroundStyle(AppTheme.inkPrimary)
                 }
 
-                Text("Saved Sessions · \(sessions.count) recordings")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(VinxaTheme.textSecondary)
+                Text("Saved Sessions • \(sessions.count) recordings")
+                    .font(AppTheme.handFont(16))
+                    .foregroundStyle(AppTheme.inkSecondary)
             }
 
             Spacer()
 
-            HStack(spacing: 10) {
-                // Dedicated Teams Bot Listener page
+            HStack(spacing: 12) {
+                // Teams Bot Listener link
                 NavigationLink(destination: TeamsBotView()) {
                     Image(systemName: "video.badge.waveform")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(VinxaTheme.teal)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(AppTheme.deepOcean)
                         .frame(width: 36, height: 36)
-                        .background(VinxaTheme.teal.opacity(0.12))
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(VinxaTheme.teal.opacity(0.28), lineWidth: 1))
                 }
 
                 // Search toggle icon button
@@ -224,27 +173,22 @@ struct HomeView: View {
                     }
                 } label: {
                     Image(systemName: isSearchActive ? "xmark" : "magnifyingglass")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.75))
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(AppTheme.inkPrimary)
                         .frame(width: 36, height: 36)
-                        .background(Color.white.opacity(0.06))
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(Color.white.opacity(0.1), lineWidth: 1))
                 }
 
                 // Settings button
                 Button {
                     showSettings = true
                 } label: {
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.75))
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 21, weight: .semibold))
+                        .foregroundStyle(AppTheme.inkPrimary)
                         .frame(width: 36, height: 36)
-                        .background(Color.white.opacity(0.06))
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(Color.white.opacity(0.1), lineWidth: 1))
                 }
             }
+            .padding(.top, 4)
         }
     }
 
@@ -254,26 +198,24 @@ struct HomeView: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 14))
-                .foregroundStyle(VinxaTheme.textMuted)
+                .foregroundStyle(AppTheme.inkSecondary)
 
             TextField("Search sessions or transcripts…", text: $searchText)
-                .font(.system(size: 14))
-                .foregroundStyle(VinxaTheme.textPrimary)
+                .font(AppTheme.handFont(16))
+                .foregroundStyle(AppTheme.inkPrimary)
 
             if !searchText.isEmpty {
                 Button {
                     searchText = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(VinxaTheme.textMuted)
+                        .foregroundStyle(AppTheme.inkSecondary)
                 }
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(VinxaTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(VinxaTheme.cardBorder, lineWidth: 1))
+        .inkBorder(cornerRadius: 14, lineWidth: 1.4, fillColor: AppTheme.paperCard.opacity(0.9))
     }
 
     // MARK: - Sessions List
@@ -283,7 +225,7 @@ struct HomeView: View {
             LazyVStack(spacing: 10) {
                 ForEach(filteredSessions) { session in
                     NavigationLink(destination: NotesView(session: session)) {
-                        FigmaSessionCard(session: session)
+                        ScrapbookSessionCard(session: session)
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
@@ -303,40 +245,37 @@ struct HomeView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 4)
-            .padding(.bottom, 24)
+            .padding(.bottom, 20)
         }
     }
 
     // MARK: - Empty State
 
     private var emptyState: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             Spacer()
 
-            VinxaLogoView(size: 96, glow: .intense)
-                .padding(.bottom, 8)
+            Image("illustration_empty_chair")
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 280, maxHeight: 240)
+                .blendMode(.multiply)
 
-            VStack(spacing: 6) {
-                Text("No recordings yet")
-                    .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(VinxaTheme.textPrimary)
+            Text("No sessions saved yet.\nGrab some memories! 🌊")
+                .font(AppTheme.handFont(22))
+                .lineSpacing(3)
+                .foregroundStyle(AppTheme.inkPrimary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
 
-                Text("Tap Record below to capture and transcribe your first meeting.")
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(VinxaTheme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 40)
-            }
-
-            Spacer()
             Spacer()
         }
     }
 
-    // MARK: - Figma Thumb-Reach Record Button
+    // MARK: - Torn-Paper Thumb-Reach Record Card
 
     private var thumbZoneRecordButton: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 10) {
             Button {
                 if recordingService.permissionError != nil {
                     showPermissionAlert = true
@@ -350,75 +289,78 @@ struct HomeView: View {
                     }
                 }
             } label: {
-                // 84pt height with 1.2pt iridescent border and glowing card
                 ZStack {
-                    // Outer iridescent gradient border
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .fill(VinxaTheme.recordButtonBorder)
-                        .shadow(color: Color.black.opacity(0.75), radius: 24, x: 0, y: 12)
-                        .shadow(color: VinxaTheme.teal.opacity(0.28), radius: 20, x: 0, y: 0)
+                    // Outer torn-paper strip backing
+                    TornPaperShape(seed: 23, jagHeight: 3.0, stepWidth: 8.5)
+                        .fill(Color(hex: "FBF8F1"))
+                        .shadow(color: AppTheme.inkPrimary.opacity(0.2), radius: 5, x: 0, y: 3)
 
-                    // Inner dark card fill
-                    RoundedRectangle(cornerRadius: 26.8, style: .continuous)
-                        .fill(VinxaTheme.recordButtonInterior)
-                        .padding(1.2)
+                    // Inner coastal gradient strip with hand-drawn ink border
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(AppTheme.recordCardGradient)
                         .overlay(
-                            // Subtle radial shimmer
-                            RoundedRectangle(cornerRadius: 26.8)
-                                .fill(
-                                    RadialGradient(
-                                        colors: [VinxaTheme.teal.opacity(0.18), Color.clear],
-                                        center: .leading,
-                                        startRadius: 0,
-                                        endRadius: 180
-                                    )
-                                )
-                                .padding(1.2)
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .stroke(AppTheme.inkPrimary, lineWidth: 1.6)
                         )
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
 
-                    // Content: Left Logo + Record text, Right Mic trigger
                     HStack(spacing: 14) {
-                        // Morphed Logo Badge
+                        // Mini coastal emblem stamp
                         ZStack {
-                            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                .fill(Color.white.opacity(0.08))
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(AppTheme.paperCard)
+                                .frame(width: 54, height: 54)
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 15)
-                                        .strokeBorder(Color.white.opacity(0.15), lineWidth: 1)
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .stroke(AppTheme.inkPrimary, lineWidth: 1.5)
                                 )
-                                .frame(width: 46, height: 46)
 
-                            VinxaLogoView(size: 32, glow: .none)
+                            Image("emblem_vinxa_coastal")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 44, height: 44)
+                                .blendMode(.multiply)
                         }
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Record")
-                                .font(.system(size: 19, weight: .semibold))
-                                .tracking(-0.3)
-                                .foregroundStyle(VinxaTheme.textPrimary)
+                        VStack(alignment: .leading, spacing: 1) {
+                            ZStack(alignment: .leading) {
+                                Text("Record")
+                                    .font(AppTheme.displayFont(24))
+                                    .foregroundStyle(AppTheme.inkPrimary)
+                                    .offset(x: 1, y: 1.2)
+
+                                Text("Record")
+                                    .font(AppTheme.displayFont(24))
+                                    .foregroundStyle(AppTheme.coralReef)
+                            }
 
                             Text("Tap to transcribe live")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(VinxaTheme.textTeal.opacity(0.85))
+                                .font(AppTheme.handFont(16))
+                                .foregroundStyle(AppTheme.inkPrimary)
                         }
 
                         Spacer()
 
-                        // Circular Mic Trigger
+                        // Coral watercolor circular mic button
                         ZStack {
                             Circle()
-                                .fill(VinxaTheme.micPillGradient)
-                                .frame(width: 44, height: 44)
-                                .shadow(color: VinxaTheme.teal.opacity(0.45), radius: 10, x: 0, y: 0)
+                                .fill(AppTheme.coralButtonGradient)
+                                .frame(width: 60, height: 60)
+                                .overlay(
+                                    Circle()
+                                        .stroke(AppTheme.inkPrimary, lineWidth: 1.8)
+                                )
+                                .shadow(color: AppTheme.inkPrimary.opacity(0.18), radius: 3, x: 0, y: 2)
 
                             Image(systemName: "mic.fill")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundStyle(Color(hex: "05080F"))
+                                .font(.system(size: 24, weight: .bold))
+                                .foregroundStyle(AppTheme.inkPrimary)
                         }
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 22)
                 }
-                .frame(height: 84)
+                .frame(height: 96)
             }
             .buttonStyle(SquishButtonStyle())
             .alert("Permission Required", isPresented: $showPermissionAlert) {
@@ -428,23 +370,18 @@ struct HomeView: View {
                 Text(recordingService.permissionError ?? "")
             }
 
-            Text("One-handed thumb zone · On-device Neural Engine")
-                .font(.system(size: 11, weight: .regular))
-                .foregroundStyle(VinxaTheme.textMuted)
-
             #if DEBUG
             Button {
                 runSampleAudioTest()
             } label: {
-                Label("Test Sample Audio", systemImage: "waveform.badge.magnifyingglass")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(VinxaTheme.textTeal)
-                    .padding(.horizontal, 12)
+                Label("Test Sample Audio", systemImage: "waveform")
+                    .font(AppTheme.handFont(15))
+                    .foregroundStyle(AppTheme.inkPrimary)
+                    .padding(.horizontal, 16)
                     .padding(.vertical, 6)
-                    .background(VinxaTheme.teal.opacity(0.12))
-                    .clipShape(Capsule())
+                    .inkCapsuleBorder(lineWidth: 1.4, fillColor: AppTheme.seaGlass.opacity(0.42))
             }
-            .padding(.top, 4)
+            .buttonStyle(SquishButtonStyle())
             #endif
         }
     }
@@ -456,15 +393,21 @@ struct HomeView: View {
         let title = AppSettings.shared.captureMode == .enterpriseMeeting
             ? "[Enterprise] \(baseTitle)"
             : baseTitle
+        let audioFileName = recordingService.consumeRecordedAudioFileName()
         let session = Session(
             title: title,
             createdAt: Date(),
             duration: duration,
             lines: lines,
-            censorModeRaw: AppSettings.shared.censorMode.rawValue
+            censorModeRaw: AppSettings.shared.censorMode.rawValue,
+            audioFileName: audioFileName,
+            syncStatusRaw: SyncStatus.pending.rawValue
         )
         modelContext.insert(session)
         try? modelContext.save()
+        Task {
+            await AzureSyncService.shared.syncSession(session, context: modelContext)
+        }
     }
 
     private func handlePendingQuickRecordIntent() {
@@ -496,9 +439,17 @@ struct HomeView: View {
     }
 
     private func deleteSession(_ session: Session) {
+        let sessionId = session.id
+        let audioURL = session.audioFileURL
         withAnimation {
             modelContext.delete(session)
             try? modelContext.save()
+        }
+        if let audioURL {
+            try? FileManager.default.removeItem(at: audioURL)
+        }
+        Task {
+            await AzureSyncService.shared.deleteRemoteSession(sessionId: sessionId)
         }
     }
 
@@ -541,69 +492,77 @@ struct HomeView: View {
     #endif
 }
 
-// MARK: - Figma Session Card Component
+// MARK: - Scrapbook Session Card Component
 
-private struct FigmaSessionCard: View {
+private struct ScrapbookSessionCard: View {
     let session: Session
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(session.title)
-                    .font(.system(size: 15, weight: .semibold))
-                    .tracking(-0.2)
-                    .foregroundStyle(VinxaTheme.textPrimary)
+                    .font(AppTheme.handFont(18))
+                    .foregroundStyle(AppTheme.inkPrimary)
                     .lineLimit(1)
 
                 HStack(spacing: 6) {
                     Text(session.createdAt, format: .dateTime.day().month().year())
-                        .font(.system(size: 12))
-                        .foregroundStyle(VinxaTheme.textSecondary)
+                        .font(AppTheme.handFont(14))
+                        .foregroundStyle(AppTheme.inkSecondary)
 
                     Text("•")
                         .font(.system(size: 10))
-                        .foregroundStyle(Color.white.opacity(0.25))
+                        .foregroundStyle(AppTheme.inkMuted)
 
                     let speakerCount = countSpeakers(in: session.lines)
                     Text("\(speakerCount) speaker\(speakerCount == 1 ? "" : "s")")
-                        .font(.system(size: 12))
-                        .foregroundStyle(VinxaTheme.textSecondary)
+                        .font(AppTheme.handFont(14))
+                        .foregroundStyle(AppTheme.inkSecondary)
+                }
 
-                    if session.censorMode != .off {
-                        Text("Clean: \(session.censorMode.shortLabel)")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(VinxaTheme.teal)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(VinxaTheme.teal.opacity(0.1), in: Capsule())
+                if session.censorMode != .off || AzureSyncService.shared.isKeyUnlocked || session.syncStatus == .synced {
+                    HStack(spacing: 6) {
+                        if session.censorMode != .off {
+                            Text("Censor: \(session.censorMode.shortLabel)")
+                                .font(AppTheme.handFont(11.5))
+                                .foregroundStyle(AppTheme.deepOcean)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .inkCapsuleBorder(lineWidth: 1, fillColor: AppTheme.seaGlass.opacity(0.35))
+                        }
+
+                        if AzureSyncService.shared.isKeyUnlocked || session.syncStatus == .synced {
+                            Text(session.syncStatus.label)
+                                .font(AppTheme.handFont(11.5))
+                                .foregroundStyle(session.syncStatus == .synced ? AppTheme.deepOcean : AppTheme.coralReef)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .inkCapsuleBorder(
+                                    lineWidth: 1,
+                                    fillColor: (session.syncStatus == .synced ? AppTheme.seaGlass : AppTheme.coralReef).opacity(0.28)
+                                )
+                        }
                     }
+                    .padding(.top, 2)
                 }
             }
 
             Spacer()
 
-            // Monospaced Teal Duration Badge
             Text(TimeFormat.mmss(session.duration))
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                .foregroundStyle(VinxaTheme.textTeal)
+                .font(AppTheme.monoFont(12))
+                .foregroundStyle(AppTheme.inkPrimary)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
-                .background(VinxaTheme.teal.opacity(0.08))
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(VinxaTheme.teal.opacity(0.2), lineWidth: 1))
+                .inkCapsuleBorder(lineWidth: 1.1, fillColor: AppTheme.seaGlass.opacity(0.35))
 
             Image(systemName: "chevron.right")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.25))
+                .foregroundStyle(AppTheme.inkSecondary)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .background(VinxaTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(VinxaTheme.cardBorder, lineWidth: 1)
-        )
+        .padding(.vertical, 13)
+        .inkBorder(cornerRadius: 16, lineWidth: 1.5, fillColor: AppTheme.paperCard.opacity(0.88))
     }
 
     private func countSpeakers(in lines: [TranscriptLine]) -> Int {
@@ -630,20 +589,21 @@ private struct PermissionBanner: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(AppTheme.coralReef)
             Text(message)
-                .font(.caption)
-                .foregroundStyle(.primary)
+                .font(AppTheme.handFont(14))
+                .foregroundStyle(AppTheme.inkPrimary)
             Spacer()
             Button("Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     UIApplication.shared.open(url)
                 }
             }
-            .font(.caption.weight(.semibold))
+            .font(AppTheme.handFont(14))
+            .foregroundStyle(AppTheme.deepOcean)
         }
         .padding(12)
-        .background(.bar, in: RoundedRectangle(cornerRadius: 12))
+        .inkBorder(cornerRadius: 12, lineWidth: 1.3, fillColor: AppTheme.paperCard.opacity(0.95))
         .padding(.horizontal, 16)
         .padding(.top, 8)
     }

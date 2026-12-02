@@ -1,5 +1,5 @@
 // RecordingConsentSheet.swift
-// Pre-recording participant consent & privacy confirmation modal.
+// Pre-recording participant consent & privacy confirmation modal — Coastal Scrapbook style.
 
 import SwiftUI
 
@@ -13,57 +13,54 @@ struct RecordingConsentSheet: View {
 
     var body: some View {
         ZStack {
-            VinxaTheme.background.ignoresSafeArea()
+            ScrapbookBackground(showsLocalBadge: true)
 
             VStack(alignment: .leading, spacing: 18) {
                 // Header
                 HStack(spacing: 12) {
                     ZStack {
                         Circle()
-                            .fill(VinxaTheme.teal.opacity(0.14))
-                            .frame(width: 40, height: 40)
+                            .fill(AppTheme.seaGlass.opacity(0.65))
+                            .frame(width: 44, height: 44)
+                            .overlay(Circle().stroke(AppTheme.inkPrimary, lineWidth: 1.5))
                         Image(systemName: "mic.badge.plus")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(VinxaTheme.teal)
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(AppTheme.inkPrimary)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Before You Record")
-                            .font(.title3.bold())
-                            .foregroundStyle(VinxaTheme.textPrimary)
+                            .font(AppTheme.displayFont(22, bold: true))
+                            .foregroundStyle(AppTheme.inkPrimary)
                         Text("Participant consent & privacy notice")
-                            .font(.caption)
-                            .foregroundStyle(VinxaTheme.textSecondary)
+                            .font(AppTheme.handFont(14.5))
+                            .foregroundStyle(AppTheme.inkSecondary)
                     }
 
                     Spacer()
                 }
 
                 // Body Card
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Recording laws vary by region. Please make sure everyone in this meeting or conversation knows they are being recorded and transcribed.")
-                        .font(.subheadline)
-                        .lineSpacing(3)
-                        .foregroundStyle(VinxaTheme.textPrimary.opacity(0.9))
-
-                    Text("Audio is processed privately according to your selected AI engine in Settings.")
-                        .font(.caption)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Per Indian privacy & DPDP norms, inform participants before recording.")
+                        .font(AppTheme.handFont(16))
                         .lineSpacing(2)
-                        .foregroundStyle(VinxaTheme.textSecondary)
+                        .foregroundStyle(AppTheme.inkPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text("Audio is processed privately per your Settings.")
+                        .font(AppTheme.handFont(14))
+                        .foregroundStyle(AppTheme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(VinxaTheme.cardBackground)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(VinxaTheme.cardBorder, lineWidth: 1)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .inkBorder(cornerRadius: 14, lineWidth: 1.5, fillColor: AppTheme.paperWarm.opacity(0.6))
 
                 // Required Consent Checkbox
                 checkboxRow(
                     isChecked: $hasInformedParticipants,
-                    title: "I have informed all participants and have their consent to record.",
+                    title: "I have informed all & have their consent.",
                     isMuted: false
                 )
 
@@ -77,7 +74,7 @@ struct RecordingConsentSheet: View {
                 Spacer(minLength: 4)
 
                 // Actions
-                VStack(spacing: 10) {
+                VStack(spacing: 12) {
                     Button {
                         let settings = AppSettings.shared
                         settings.hasAcceptedRecordingConsent = true
@@ -87,17 +84,29 @@ struct RecordingConsentSheet: View {
                         dismiss()
                         onAgreeAndStart()
                     } label: {
-                        Text("Agree & Start Recording")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(hasInformedParticipants ? Color.black : VinxaTheme.textMuted)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                            .background(
-                                hasInformedParticipants
-                                    ? AnyShapeStyle(VinxaTheme.brandGradient)
-                                    : AnyShapeStyle(Color.white.opacity(0.08))
-                            )
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        ZStack {
+                            TornPaperShape(seed: 41, jagHeight: 2.6, stepWidth: 7.5)
+                                .fill(Color(hex: "FBF8F1"))
+                                .shadow(color: AppTheme.inkPrimary.opacity(0.16), radius: 3, x: 0, y: 2)
+
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(
+                                    hasInformedParticipants
+                                        ? AnyShapeStyle(AppTheme.recordCardGradient)
+                                        : AnyShapeStyle(AppTheme.paperWarm.opacity(0.7))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                        .stroke(AppTheme.inkPrimary.opacity(hasInformedParticipants ? 0.9 : 0.4), lineWidth: 1.5)
+                                )
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 5)
+
+                            Text("Agree & Start Recording")
+                                .font(AppTheme.handFont(19))
+                                .foregroundStyle(hasInformedParticipants ? AppTheme.inkPrimary : AppTheme.inkMuted)
+                        }
+                        .frame(height: 54)
                     }
                     .buttonStyle(SquishButtonStyle())
                     .disabled(!hasInformedParticipants)
@@ -106,16 +115,11 @@ struct RecordingConsentSheet: View {
                         dismiss()
                     } label: {
                         Text("Cancel")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(VinxaTheme.textSecondary)
+                            .font(AppTheme.handFont(18))
+                            .foregroundStyle(AppTheme.inkPrimary)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                            .background(VinxaTheme.cardBackground)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .stroke(VinxaTheme.cardBorder, lineWidth: 1)
-                            )
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .frame(height: 46)
+                            .inkBorder(cornerRadius: 12, lineWidth: 1.5, fillColor: AppTheme.paperCard.opacity(0.9))
                     }
                     .buttonStyle(SquishButtonStyle())
                 }
@@ -133,13 +137,26 @@ struct RecordingConsentSheet: View {
             }
         } label: {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: isChecked.wrappedValue ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(isChecked.wrappedValue ? VinxaTheme.teal : VinxaTheme.textMuted)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(isChecked.wrappedValue ? AppTheme.seaGlass.opacity(0.7) : AppTheme.paperCard)
+                        .frame(width: 22, height: 22)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .stroke(isMuted && !isChecked.wrappedValue ? AppTheme.inkMuted : AppTheme.inkPrimary, lineWidth: 1.5)
+                        )
+
+                    if isChecked.wrappedValue {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(AppTheme.inkPrimary)
+                    }
+                }
+                .padding(.top, 1)
 
                 Text(title)
-                    .font(isMuted ? .caption : .subheadline.weight(.medium))
-                    .foregroundStyle(isMuted ? VinxaTheme.textSecondary : VinxaTheme.textPrimary)
+                    .font(AppTheme.handFont(isMuted ? 15 : 17))
+                    .foregroundStyle(isMuted ? AppTheme.inkSecondary : AppTheme.inkPrimary)
                     .multilineTextAlignment(.leading)
 
                 Spacer(minLength: 0)

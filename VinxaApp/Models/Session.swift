@@ -5,6 +5,22 @@
 import Foundation
 import SwiftData
 
+nonisolated enum SyncStatus: String, Codable, Sendable {
+    case pending
+    case syncing
+    case synced
+    case failed
+
+    var label: String {
+        switch self {
+        case .pending: return "Offline • Queued"
+        case .syncing: return "Syncing…"
+        case .synced:  return "Synced"
+        case .failed:  return "Sync Failed"
+        }
+    }
+}
+
 @Model
 final class Session {
     var id: UUID
@@ -24,13 +40,20 @@ final class Session {
     /// Per-recording Clean Mode preference ("off", "masked", "redacted").
     var censorModeRaw: String?
 
+    // ── Phase 3: Azure E2EE Sync & Audio Persistence ──────────────────────────
+    var audioFileName: String?
+    var syncStatusRaw: String?
+    var syncedAt: Date?
+
     init(
         id: UUID = UUID(),
         title: String = "",
         createdAt: Date = Date(),
         duration: TimeInterval = 0,
         lines: [TranscriptLine] = [],
-        censorModeRaw: String? = nil
+        censorModeRaw: String? = nil,
+        audioFileName: String? = nil,
+        syncStatusRaw: String? = SyncStatus.pending.rawValue
     ) {
         self.id = id
         self.title = title.isEmpty ? Session.defaultTitle(for: createdAt) : title
@@ -38,11 +61,28 @@ final class Session {
         self.duration = duration
         self.linesData = (try? JSONEncoder().encode(lines)) ?? Data()
         self.censorModeRaw = censorModeRaw
+        self.audioFileName = audioFileName
+        self.syncStatusRaw = syncStatusRaw
     }
 
     var censorMode: CensorMode {
         get { CensorMode(rawValue: censorModeRaw ?? "") ?? .masked }
         set { censorModeRaw = newValue.rawValue }
+    }
+
+    var syncStatus: SyncStatus {
+        get { SyncStatus(rawValue: syncStatusRaw ?? "") ?? .pending }
+        set { syncStatusRaw = newValue.rawValue }
+    }
+
+    var audioFileURL: URL? {
+        guard let audioFileName, !audioFileName.isEmpty else { return nil }
+        return Session.recordingsDirectory.appendingPathComponent(audioFileName)
+    }
+
+    static var recordingsDirectory: URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        return docs.appendingPathComponent("Recordings", isDirectory: true)
     }
 
     // MARK: - Transcript lines

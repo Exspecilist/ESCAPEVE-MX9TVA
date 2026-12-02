@@ -1,5 +1,5 @@
 // AuthView.swift
-// First-launch onboarding & sign-in screen (Apple, Google, or Guest).
+// First-launch onboarding & sign-in screen (Apple, Google, or Guest) — Coastal Scrapbook style.
 
 import AuthenticationServices
 import SwiftUI
@@ -10,46 +10,79 @@ struct AuthView: View {
 
     var body: some View {
         ZStack {
-            VinxaTheme.background.ignoresSafeArea()
-            ambientGlow
+            ScrapbookBackground(showsLocalBadge: true)
 
             VStack(spacing: 0) {
-                Spacer()
+                Spacer(minLength: 16)
 
-                // Brand Hero
-                VStack(spacing: 16) {
-                    VinxaLogoView(size: 88, glow: .intense)
+                // Coastal Emblem + Welcome Title
+                VStack(spacing: 14) {
+                    Image("emblem_vinxa_coastal")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 320, maxHeight: 200)
+                        .blendMode(.multiply)
 
-                    VStack(spacing: 8) {
-                        Text("Welcome to Vinxa")
-                            .font(.system(size: 30, weight: .bold))
-                            .tracking(-0.6)
-                            .foregroundStyle(VinxaTheme.textPrimary)
+                    VStack(spacing: 10) {
+                        ZStack {
+                            Text("WELCOME TO VINXA")
+                                .font(AppTheme.displayFont(31))
+                                .tracking(0.5)
+                                .foregroundStyle(AppTheme.coralReef.opacity(0.65))
+                                .offset(x: 1.5, y: 2)
 
-                        Text("Private, on-device meeting notes and live transcription.")
-                            .font(.subheadline)
-                            .foregroundStyle(VinxaTheme.textSecondary)
+                            Text("WELCOME TO VINXA")
+                                .font(AppTheme.displayFont(31))
+                                .tracking(0.5)
+                                .foregroundStyle(AppTheme.inkPrimary)
+                        }
+                        .multilineTextAlignment(.center)
+
+                        Text("Private, on-device meeting\nnotes and live transcription.")
+                            .font(AppTheme.monoFont(15))
+                            .lineSpacing(4)
+                            .foregroundStyle(AppTheme.inkPrimary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 28)
                     }
                 }
 
-                Spacer()
+                Spacer(minLength: 24)
 
-                // Auth Card
+                // Torn-Paper Auth Buttons
                 VStack(spacing: 12) {
-                    // 1. Continue with Apple
-                    SignInWithAppleButton(.continue) { request in
-                        authManager.configureAppleRequest(request)
-                    } onCompletion: { result in
-                        authManager.handleAppleSignIn(result)
-                        if AppSettings.shared.authMode == .apple {
-                            onDismiss?()
+                    // 1. Continue with Apple (torn-paper visual + native SignInWithAppleButton hit target)
+                    ZStack {
+                        TornPaperButtonVisual(
+                            stripColor: AppTheme.steelSky,
+                            seed: 5,
+                            height: 56
+                        ) {
+                            HStack(spacing: 10) {
+                                Image(systemName: "apple.logo")
+                                    .font(.system(size: 18, weight: .semibold))
+                                Text("Continue with Apple")
+                                    .font(AppTheme.handFont(20))
+                                Spacer()
+                                Image(systemName: "water.waves")
+                                    .font(.system(size: 15))
+                                    .foregroundStyle(AppTheme.inkPrimary.opacity(0.6))
+                            }
+                            .padding(.horizontal, 18)
                         }
+
+                        SignInWithAppleButton(.continue) { request in
+                            authManager.configureAppleRequest(request)
+                        } onCompletion: { result in
+                            authManager.handleAppleSignIn(result)
+                            if AppSettings.shared.authMode == .apple {
+                                onDismiss?()
+                            }
+                        }
+                        .frame(height: 54)
+                        .opacity(0.015)
                     }
-                    .signInWithAppleButtonStyle(.white)
-                    .frame(height: 52)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .frame(height: 56)
 
                     // 2. Continue with Google
                     Button {
@@ -61,32 +94,25 @@ struct AuthView: View {
                         }
                     } label: {
                         HStack(spacing: 10) {
+                            Image(systemName: "water.waves")
+                                .font(.system(size: 15))
+                                .foregroundStyle(AppTheme.inkPrimary.opacity(0.6))
+
                             if authManager.isSigningIn {
                                 ProgressView()
-                                    .tint(VinxaTheme.textPrimary)
+                                    .tint(AppTheme.inkPrimary)
                             } else {
                                 Text("G")
-                                    .font(.system(size: 16, weight: .bold, design: .rounded))
-                                    .foregroundStyle(VinxaTheme.brandGradient)
-                                    .frame(width: 24, height: 24)
-                                    .background(Color.white.opacity(0.08))
-                                    .clipShape(Circle())
+                                    .font(AppTheme.displayFont(18))
+                                    .foregroundStyle(AppTheme.inkPrimary)
                             }
 
                             Text("Continue with Google")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(VinxaTheme.textPrimary)
+                                .font(AppTheme.handFont(20))
                         }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 52)
-                        .background(VinxaTheme.cardBackground)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(VinxaTheme.cardBorderHover, lineWidth: 1)
-                        )
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .padding(.horizontal, 18)
                     }
-                    .buttonStyle(SquishButtonStyle())
+                    .buttonStyle(TornPaperButtonStyle(stripColor: AppTheme.coralReef, seed: 13, height: 56))
                     .disabled(authManager.isSigningIn)
 
                     // 3. Continue as Guest
@@ -94,37 +120,28 @@ struct AuthView: View {
                         authManager.continueAsGuest()
                         onDismiss?()
                     } label: {
-                        Text("Continue as Guest")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(VinxaTheme.textTeal)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 46)
-                            .background(VinxaTheme.teal.opacity(0.08))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .stroke(VinxaTheme.teal.opacity(0.22), lineWidth: 1)
-                            )
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        HStack(spacing: 10) {
+                            Spacer()
+                            Text("Continue as Guest")
+                                .font(AppTheme.handFont(20))
+                            Spacer()
+                            Image(systemName: "sun.max")
+                                .font(.system(size: 17))
+                                .foregroundStyle(AppTheme.inkPrimary.opacity(0.75))
+                        }
+                        .padding(.horizontal, 18)
                     }
-                    .buttonStyle(SquishButtonStyle())
-                    .padding(.top, 2)
+                    .buttonStyle(TornPaperButtonStyle(stripColor: AppTheme.seaGlass, seed: 21, height: 56))
 
-                    Text("Guest recordings stay 100% local on your iPhone. You can sign in later in Settings.")
-                        .font(.caption)
-                        .foregroundStyle(VinxaTheme.textMuted)
+                    Text("Guest recordings stay 100% local on your iPhone.\nYou can sign in later in Settings.")
+                        .font(AppTheme.handFont(14.5))
+                        .foregroundStyle(AppTheme.inkSecondary)
                         .multilineTextAlignment(.center)
-                        .padding(.top, 4)
-                        .padding(.horizontal, 8)
+                        .padding(.top, 6)
+                        .padding(.horizontal, 12)
                 }
-                .padding(20)
-                .background(VinxaTheme.cardBackground.opacity(0.85))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(VinxaTheme.cardBorder, lineWidth: 1)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .padding(.horizontal, 20)
-                .padding(.bottom, 28)
+                .padding(.horizontal, 26)
+                .padding(.bottom, 58)
             }
         }
         .alert("Sign-In Error", isPresented: .constant(authManager.authError != nil)) {
@@ -133,39 +150,35 @@ struct AuthView: View {
             Text(authManager.authError ?? "")
         }
     }
-
-    private var ambientGlow: some View {
-        ZStack {
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [VinxaTheme.teal.opacity(0.2), Color.clear],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 180
-                    )
-                )
-                .frame(width: 320, height: 320)
-                .blur(radius: 65)
-                .offset(x: -70, y: -220)
-
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [VinxaTheme.violet.opacity(0.22), Color.clear],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 180
-                    )
-                )
-                .frame(width: 320, height: 320)
-                .blur(radius: 65)
-                .offset(x: 80, y: 240)
-        }
-        .allowsHitTesting(false)
-    }
 }
 
-#Preview {
-    AuthView(authManager: AuthManager())
+private struct TornPaperButtonVisual<Content: View>: View {
+    var stripColor: Color
+    var seed: Int
+    var height: CGFloat
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ZStack {
+            TornPaperShape(seed: seed, jagHeight: 2.8, stepWidth: 7.5)
+                .fill(Color(hex: "FBF8F1"))
+                .shadow(color: AppTheme.inkPrimary.opacity(0.18), radius: 3, x: 0, y: 2)
+
+            content()
+                .foregroundStyle(AppTheme.inkPrimary)
+                .frame(maxWidth: .infinity)
+                .frame(height: height - 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(stripColor)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .stroke(AppTheme.inkPrimary.opacity(0.85), lineWidth: 1.5)
+                )
+                .padding(.horizontal, 7)
+                .padding(.vertical, 5)
+        }
+        .frame(height: height)
+    }
 }

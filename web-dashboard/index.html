@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vinxa — E2EE Meeting Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>Vinxa</h1>
+        <span class="badge">Zero-Knowledge E2EE</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="refreshBtn" class="btn btn-secondary hidden">Refresh</button>
+        <button id="lockBtn" class="btn btn-danger hidden">Lock</button>
+      </div>
+    </header>
+
+    <!-- Unlock Screen -->
+    <main id="unlockView" class="unlock-container">
+      <div class="card unlock-card">
+        <h2>Unlock Encrypted Meetings</h2>
+        <p class="muted">
+          Your Sync PIN unwraps your AES-256 Master Key locally in browser memory. Azure never sees your PIN or plaintext notes.
+        </p>
+
+        <form id="unlockForm" class="form-stack">
+          <label>
+            <span>Azure Sync API URL</span>
+            <input id="apiUrlInput" type="url" placeholder="http://localhost:7071" value="http://localhost:7071" required />
+          </label>
+
+          <label>
+            <span>Account ID</span>
+            <input id="accountIdInput" type="text" placeholder="ansh@vinxa.app" required />
+          </label>
+
+          <label>
+            <span>Sync PIN</span>
+            <input id="pinInput" type="password" placeholder="Enter your Sync PIN" required />
+          </label>
+
+          <button type="submit" id="unlockSubmitBtn" class="btn btn-primary">
+            Unlock &amp; Decrypt Sessions
+          </button>
+        </form>
+
+        <p id="unlockError" class="error-text hidden"></p>
+      </div>
+    </main>
+
+    <!-- Meetings Workspace -->
+    <main id="dashboardView" class="dashboard-grid hidden">
+      <aside class="sidebar card">
+        <div class="sidebar-header">
+          <h2>Meetings</h2>
+          <span id="sessionCount" class="pill">0</span>
+        </div>
+        <div id="sessionsList" class="sessions-list"></div>
+      </aside>
+
+      <section id="detailPane" class="detail-pane card">
+        <div id="emptyDetail" class="empty-detail">
+          <p class="muted">Select an encrypted meeting on the left to decrypt its summary, transcript, and audio.</p>
+        </div>
+
+        <div id="meetingDetail" class="hidden">
+          <div class="detail-header">
+            <div>
+              <h2 id="detailTitle"></h2>
+              <p id="detailMeta" class="muted"></p>
+            </div>
+            <span id="detailCleanBadge" class="pill hidden"></span>
+          </div>
+
+          <div id="audioSection" class="audio-box hidden">
+            <div class="audio-label">Encrypted Audio (Decrypted Locally)</div>
+            <audio id="audioPlayer" controls></audio>
+          </div>
+
+          <div class="section-block">
+            <h3>AI Summary</h3>
+            <p id="detailSummary" class="summary-text"></p>
+          </div>
+
+          <div id="decisionsBlock" class="section-block hidden">
+            <h3>Key Decisions</h3>
+            <ul id="detailDecisions"></ul>
+          </div>
+
+          <div id="actionItemsBlock" class="section-block hidden">
+            <h3>Action Items</h3>
+            <ul id="detailActionItems"></ul>
+          </div>
+
+          <div class="section-block">
+            <h3>Transcript</h3>
+            <div id="detailTranscript" class="transcript-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

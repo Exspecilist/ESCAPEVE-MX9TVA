@@ -1,5 +1,5 @@
 // ProcessingPipelineView.swift
-// Displays the sequential on-device AI processing stages to the user.
+// Displays the sequential on-device AI processing stages — Coastal Scrapbook style.
 
 import SwiftUI
 
@@ -13,49 +13,47 @@ struct ProcessingPipelineView: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
                 if case .completed = stage {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.title2)
-                        .foregroundStyle(VinxaTheme.teal)
+                        .foregroundStyle(AppTheme.seaGlass)
                 } else if case .failed = stage {
                     Image(systemName: "xmark.octagon.fill")
                         .font(.title2)
-                        .foregroundStyle(VinxaTheme.recordingRed)
+                        .foregroundStyle(AppTheme.coralReef)
                 } else {
                     ProgressView()
-                        .tint(VinxaTheme.teal)
+                        .tint(AppTheme.seaGlass)
+                        .scaleEffect(1.1)
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(stage.title)
-                        .font(.headline)
-                        .foregroundStyle(VinxaTheme.textPrimary)
+                        .font(AppTheme.handFont(20))
+                        .foregroundStyle(AppTheme.inkPrimary)
                     Text(stage.subtitle)
-                        .font(.caption)
-                        .foregroundStyle(VinxaTheme.textSecondary)
+                        .font(AppTheme.handFont(14))
+                        .foregroundStyle(AppTheme.inkSecondary)
                 }
 
                 Spacer()
             }
 
-            Divider()
-                .background(VinxaTheme.cardBorder)
+            Rectangle()
+                .fill(AppTheme.inkPrimary.opacity(0.3))
+                .frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 ForEach(steps, id: \.index) { step in
                     stepRow(step: step)
                 }
             }
         }
-        .padding(18)
-        .background(VinxaTheme.cardBackground)
-        .overlay(
-            RoundedRectangle(cornerRadius: 18)
-                .stroke(VinxaTheme.cardBorder, lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .padding(20)
+        .inkBorder(cornerRadius: 18, lineWidth: 1.7, fillColor: AppTheme.paperCard.opacity(0.96))
+        .shadow(color: AppTheme.inkPrimary.opacity(0.18), radius: 12, x: 0, y: 6)
     }
 
     @ViewBuilder
@@ -67,39 +65,45 @@ struct ProcessingPipelineView: View {
             ZStack {
                 Circle()
                     .fill(
-                        isCompleted ? VinxaTheme.teal.opacity(0.2) :
-                        isCurrent ? VinxaTheme.violet.opacity(0.25) :
-                        Color.white.opacity(0.06)
+                        isCompleted ? AppTheme.seaGlass.opacity(0.65) :
+                        isCurrent ? AppTheme.steelSky.opacity(0.7) :
+                        AppTheme.paperWarm.opacity(0.6)
                     )
-                    .frame(width: 28, height: 28)
+                    .frame(width: 32, height: 32)
+                    .overlay(
+                        Circle()
+                            .stroke(
+                                isCompleted || isCurrent ? AppTheme.inkPrimary : AppTheme.inkMuted,
+                                lineWidth: 1.3
+                            )
+                    )
 
                 if isCompleted {
                     Image(systemName: "checkmark")
                         .font(.caption.bold())
-                        .foregroundStyle(VinxaTheme.teal)
+                        .foregroundStyle(AppTheme.inkPrimary)
                 } else {
                     Image(systemName: step.icon)
-                        .font(.caption)
-                        .foregroundStyle(isCurrent ? VinxaTheme.brightTeal : VinxaTheme.textMuted)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(isCurrent ? AppTheme.inkPrimary : AppTheme.inkMuted)
                 }
             }
 
             Text(step.title)
-                .font(.subheadline.weight(isCurrent ? .semibold : .regular))
+                .font(AppTheme.handFont(17))
                 .foregroundStyle(
-                    isCompleted || isCurrent ? VinxaTheme.textPrimary : VinxaTheme.textMuted
+                    isCompleted || isCurrent ? AppTheme.inkPrimary : AppTheme.inkSecondary
                 )
 
             Spacer()
 
             if isCurrent {
                 Text("Running")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(VinxaTheme.textTeal)
-                    .padding(.horizontal, 8)
+                    .font(AppTheme.handFont(13))
+                    .foregroundStyle(AppTheme.inkPrimary)
+                    .padding(.horizontal, 10)
                     .padding(.vertical, 3)
-                    .background(VinxaTheme.teal.opacity(0.15))
-                    .clipShape(Capsule())
+                    .inkCapsuleBorder(lineWidth: 1.1, fillColor: AppTheme.seaGlass.opacity(0.7))
             }
         }
     }

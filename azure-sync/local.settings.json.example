@@ -1,0 +1,18 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "COSMOS_ENDPOINT": "https://<your-cosmos-account>.documents.azure.com:443/",
+    "COSMOS_KEY": "<your-cosmos-primary-key>",
+    "COSMOS_DATABASE": "vinxa",
+    "COSMOS_CONTAINER": "sync",
+    "STORAGE_ACCOUNT_NAME": "<your-storage-account>",
+    "STORAGE_ACCOUNT_KEY": "<your-storage-account-key>",
+    "AUDIO_CONTAINER": "vinxa-audio"
+  },
+  "Host": {
+    "CORS": "*",
+    "CORSCredentials": false
+  }
+}

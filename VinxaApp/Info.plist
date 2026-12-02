@@ -13,5 +13,11 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Fraunces_72pt-Black.ttf</string>
+		<string>Fraunces_72pt-Bold.ttf</string>
+		<string>PatrickHand-Regular.ttf</string>
+	</array>
 </dict>
 </plist>

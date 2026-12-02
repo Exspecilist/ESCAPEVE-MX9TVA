@@ -1,0 +1,16 @@
+{
+  "name": "vinxa-azure-sync",
+  "version": "1.0.0",
+  "description": "Zero-Knowledge E2EE Azure Functions v4 sync backend for Vinxa iOS and Web Dashboard.",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node lan-proxy.js",
+    "func": "func start --cors \"*\""
+  },
+  "dependencies": {
+    "@azure/cosmos": "^4.3.0",
+    "@azure/functions": "^4.6.0",
+    "@azure/storage-blob": "^12.26.0"
+  }
+}

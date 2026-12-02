@@ -193,6 +193,14 @@ final class AppSettings {
         didSet { defaults.set(teamsBotServerURL, forKey: Keys.teamsBotServerURL) }
     }
 
+    var azureSyncBaseURL: String {
+        didSet { defaults.set(azureSyncBaseURL, forKey: Keys.azureSyncBaseURL) }
+    }
+
+    var azureAccountId: String {
+        didSet { defaults.set(azureAccountId, forKey: Keys.azureAccountId) }
+    }
+
     var transcriptionEngine: TranscriptionEngine {
         didSet { defaults.set(transcriptionEngine.rawValue, forKey: Keys.transcriptionEngine) }
     }
@@ -219,6 +227,8 @@ final class AppSettings {
         static let censorMode = "vinxa.censorMode"
         static let executiveRewriteEnabled = "vinxa.executiveRewriteEnabled"
         static let teamsBotServerURL = "vinxa.teamsBotServerURL"
+        static let azureSyncBaseURL = "vinxa.azureSyncBaseURL"
+        static let azureAccountId = "vinxa.azureAccountId"
         static let transcriptionEngine = "vinxa.transcriptionEngine"
         static let summarizationEngine = "vinxa.summarizationEngine"
         static let whisperModel = "vinxa.selectedWhisperModel"
@@ -251,6 +261,11 @@ final class AppSettings {
 
         let storedBotURL = defaults.string(forKey: Keys.teamsBotServerURL) ?? ""
         self.teamsBotServerURL = storedBotURL.isEmpty ? "http://127.0.0.1:8787" : storedBotURL
+
+        let storedAzureURL = defaults.string(forKey: Keys.azureSyncBaseURL) ?? ""
+        self.azureSyncBaseURL = storedAzureURL.isEmpty ? "http://127.0.0.1:7071" : storedAzureURL
+
+        self.azureAccountId = defaults.string(forKey: Keys.azureAccountId) ?? ""
 
         let tRaw = defaults.string(forKey: Keys.transcriptionEngine) ?? ""
         self.transcriptionEngine = TranscriptionEngine(rawValue: tRaw) ?? .onDevice

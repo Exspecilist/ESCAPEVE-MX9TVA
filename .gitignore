@@ -24,3 +24,6 @@ DerivedData/
 teams-bot/node_modules/
 teams-bot/.venv/
 teams-bot/__pycache__/
+azure-sync/node_modules/
+azure-sync/local.settings.json
+design_ref/

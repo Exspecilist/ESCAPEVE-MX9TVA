@@ -1,11 +1,12 @@
 // TeamsBotView.swift
-// Dedicated page for the Microsoft Teams Meeting Listener Bot ("Vinxa AI NoteTaker").
+// Dedicated page for the Microsoft Teams & Google Meet Listener Bot — Coastal Scrapbook style.
 
 import SwiftData
 import SwiftUI
 
 struct TeamsBotView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
     @Bindable private var settings = AppSettings.shared
 
     @State private var botService = TeamsBotService()
@@ -19,35 +20,64 @@ struct TeamsBotView: View {
 
     var body: some View {
         ZStack {
-            VinxaTheme.background.ignoresSafeArea()
-            ambientGlow
+            ScrapbookBackground(showsLocalBadge: true)
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    connectionHeaderCard
+            VStack(spacing: 0) {
+                topNavBar
+                    .padding(.horizontal, 20)
+                    .padding(.top, 10)
+                    .padding(.bottom, 6)
 
-                    if botService.botState.isActiveSession || !botService.liveLines.isEmpty {
-                        liveSessionPanel
-                    } else {
-                        joinFormCard
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        connectionHeaderCard
+
+                        if botService.botState.isActiveSession || !botService.liveLines.isEmpty {
+                            liveSessionPanel
+                        } else {
+                            joinFormCard
+                        }
+
+                        if let error = botService.errorMessage {
+                            errorBanner(error)
+                        }
                     }
-
-                    if let error = botService.errorMessage {
-                        errorBanner(error)
-                    }
+                    .padding(20)
+                    .padding(.bottom, 56)
                 }
-                .padding(20)
             }
         }
-        .navigationTitle("Meeting Bot")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(VinxaTheme.background, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $savedSession) { session in
             NotesView(session: session)
         }
         .task {
             await botService.checkHealth()
+        }
+    }
+
+    // MARK: - Top Nav Bar
+
+    private var topNavBar: some View {
+        ZStack {
+            Text("Meeting Bot")
+                .font(AppTheme.displayFont(22, bold: true))
+                .foregroundStyle(AppTheme.inkPrimary)
+
+            HStack {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(AppTheme.inkPrimary)
+                        .frame(width: 40, height: 40)
+                        .inkCapsuleBorder(lineWidth: 1.5, fillColor: AppTheme.paperCard.opacity(0.85))
+                }
+                .buttonStyle(SquishButtonStyle())
+
+                Spacer()
+            }
         }
     }
 
@@ -59,22 +89,22 @@ struct TeamsBotView: View {
                 HStack(spacing: 8) {
                     Circle()
                         .fill(connectionDotColor)
-                        .frame(width: 9, height: 9)
-                        .shadow(color: connectionDotColor.opacity(0.6), radius: 4)
+                        .frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(AppTheme.inkPrimary, lineWidth: 1))
 
                     Text("Mac Companion Bridge")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(VinxaTheme.textPrimary)
+                        .font(AppTheme.handFont(17.5))
+                        .foregroundStyle(AppTheme.inkPrimary)
                 }
 
                 Spacer()
 
                 Text(connectionStatusText)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(connectionDotColor)
-                    .padding(.horizontal, 9)
+                    .font(AppTheme.handFont(13.5))
+                    .foregroundStyle(AppTheme.inkPrimary)
+                    .padding(.horizontal, 11)
                     .padding(.vertical, 3)
-                    .background(connectionDotColor.opacity(0.12), in: Capsule())
+                    .inkCapsuleBorder(lineWidth: 1.2, fillColor: connectionDotColor.opacity(0.75))
             }
 
             HStack(spacing: 10) {
@@ -82,36 +112,39 @@ struct TeamsBotView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
-                    .font(.system(size: 13, design: .monospaced))
-                    .foregroundStyle(VinxaTheme.textPrimary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                    .background(Color.white.opacity(0.05))
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .font(AppTheme.monoFont(13))
+                    .foregroundStyle(AppTheme.inkPrimary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .inkCapsuleBorder(lineWidth: 1.3, fillColor: AppTheme.paperCard.opacity(0.92))
 
                 Button {
                     Task { await botService.checkHealth() }
                 } label: {
-                    if case .checking = botService.connectionStatus {
-                        ProgressView()
-                            .tint(VinxaTheme.teal)
-                            .frame(width: 52, height: 34)
-                    } else {
-                        Text("Test")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.black)
-                            .frame(width: 52, height: 34)
-                            .background(VinxaTheme.teal)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    ZStack {
+                        TornPaperShape(seed: 15, jagHeight: 2.0, stepWidth: 6.0)
+                            .fill(AppTheme.seaGlass.opacity(0.85))
+                            .overlay(
+                                TornPaperShape(seed: 15, jagHeight: 2.0, stepWidth: 6.0)
+                                    .stroke(AppTheme.inkPrimary, lineWidth: 1.3)
+                            )
+
+                        if case .checking = botService.connectionStatus {
+                            ProgressView()
+                                .tint(AppTheme.inkPrimary)
+                        } else {
+                            Text("Test")
+                                .font(AppTheme.handFont(16))
+                                .foregroundStyle(AppTheme.inkPrimary)
+                        }
                     }
+                    .frame(width: 62, height: 38)
                 }
                 .buttonStyle(SquishButtonStyle())
             }
         }
         .padding(16)
-        .background(VinxaTheme.cardBackground)
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(VinxaTheme.cardBorder, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .inkBorder(cornerRadius: 16, lineWidth: 1.6, fillColor: AppTheme.paperCard.opacity(0.9))
     }
 
     // MARK: - Join Form Card
@@ -119,41 +152,41 @@ struct TeamsBotView: View {
     private var joinFormCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                Image(systemName: "video.badge.waveform")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(VinxaTheme.teal)
+                Image(systemName: "video")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(AppTheme.inkPrimary)
                 Text("Join Teams or Google Meet")
-                    .font(.headline)
-                    .foregroundStyle(VinxaTheme.textPrimary)
+                    .font(AppTheme.handFont(19))
+                    .foregroundStyle(AppTheme.inkPrimary)
             }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Meeting Link")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(VinxaTheme.textSecondary)
+                    .font(AppTheme.handFont(15))
+                    .foregroundStyle(AppTheme.inkPrimary)
 
                 TextField("Paste Microsoft Teams or Google Meet link", text: $meetingURL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(VinxaTheme.textPrimary)
-                    .padding(12)
-                    .background(Color.white.opacity(0.05))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .font(AppTheme.handFont(15.5))
+                    .foregroundStyle(AppTheme.inkPrimary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .inkCapsuleBorder(lineWidth: 1.3, fillColor: AppTheme.paperCard.opacity(0.95))
             }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Bot Display Name")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(VinxaTheme.textSecondary)
+                    .font(AppTheme.handFont(15))
+                    .foregroundStyle(AppTheme.inkPrimary)
 
                 TextField("Vinxa AI NoteTaker", text: $botName)
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(VinxaTheme.textPrimary)
-                    .padding(12)
-                    .background(Color.white.opacity(0.05))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .font(AppTheme.handFont(15.5))
+                    .foregroundStyle(AppTheme.inkPrimary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .inkCapsuleBorder(lineWidth: 1.3, fillColor: AppTheme.paperCard.opacity(0.95))
             }
 
             Button {
@@ -161,25 +194,30 @@ struct TeamsBotView: View {
                     await botService.joinMeeting(meetingURL: meetingURL, botName: botName)
                 }
             } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "paperplane.fill")
-                    Text("Send Bot to Meeting")
+                ZStack {
+                    TornPaperShape(seed: 27, jagHeight: 2.5, stepWidth: 7.5)
+                        .fill(AppTheme.recordCardGradient)
+                        .overlay(
+                            TornPaperShape(seed: 27, jagHeight: 2.5, stepWidth: 7.5)
+                                .stroke(AppTheme.inkPrimary, lineWidth: 1.5)
+                        )
+                        .shadow(color: AppTheme.inkPrimary.opacity(0.14), radius: 3, x: 0, y: 2)
+
+                    HStack(spacing: 8) {
+                        Image(systemName: "paperplane")
+                        Text("Send Bot to Meeting")
+                    }
+                    .font(AppTheme.handFont(18))
+                    .foregroundStyle(AppTheme.inkPrimary)
                 }
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.black)
-                .frame(maxWidth: .infinity)
                 .frame(height: 50)
-                .background(VinxaTheme.brandGradient)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(SquishButtonStyle())
             .disabled(meetingURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .opacity(meetingURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.55 : 1.0)
+            .opacity(meetingURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.6 : 1.0)
         }
         .padding(16)
-        .background(VinxaTheme.cardBackground)
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(VinxaTheme.cardBorder, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .inkBorder(cornerRadius: 16, lineWidth: 1.6, fillColor: AppTheme.paperCard.opacity(0.9))
     }
 
     // MARK: - Live Session Panel
@@ -190,34 +228,36 @@ struct TeamsBotView: View {
                 HStack(spacing: 7) {
                     if botService.botState == .inCall {
                         Circle()
-                            .fill(VinxaTheme.teal)
-                            .frame(width: 8, height: 8)
+                            .fill(AppTheme.seaGlass)
+                            .frame(width: 9, height: 9)
+                            .overlay(Circle().stroke(AppTheme.inkPrimary, lineWidth: 1))
                     } else {
                         ProgressView()
                             .scaleEffect(0.75)
-                            .tint(VinxaTheme.teal)
+                            .tint(AppTheme.deepOcean)
                     }
 
                     Text(botService.botState.label)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(VinxaTheme.teal)
+                        .font(AppTheme.handFont(14))
+                        .foregroundStyle(AppTheme.inkPrimary)
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(VinxaTheme.teal.opacity(0.12), in: Capsule())
+                .padding(.vertical, 4)
+                .inkCapsuleBorder(lineWidth: 1.1, fillColor: AppTheme.seaGlass.opacity(0.6))
 
                 Spacer()
 
                 Text(TimeFormat.mmss(botService.elapsed))
-                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(VinxaTheme.textPrimary)
+                    .font(AppTheme.monoFont(14))
+                    .foregroundStyle(AppTheme.inkPrimary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(Color.white.opacity(0.06), in: Capsule())
+                    .inkCapsuleBorder(lineWidth: 1.1, fillColor: AppTheme.paperCard)
             }
 
-            Divider()
-                .overlay(VinxaTheme.cardBorder)
+            Rectangle()
+                .fill(AppTheme.inkPrimary.opacity(0.25))
+                .frame(height: 1)
 
             // Live Scrolling Transcript
             ScrollViewReader { proxy in
@@ -225,8 +265,8 @@ struct TeamsBotView: View {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         if botService.liveLines.isEmpty {
                             Text("Waiting for speech from meeting…")
-                                .font(.caption)
-                                .foregroundStyle(VinxaTheme.textMuted)
+                                .font(AppTheme.handFont(15))
+                                .foregroundStyle(AppTheme.inkMuted)
                                 .padding(.vertical, 12)
                         } else {
                             ForEach(botService.liveLines) { line in
@@ -237,15 +277,15 @@ struct TeamsBotView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
                                         Text(line.speaker ?? "Teams Audio")
-                                            .font(.caption2.weight(.semibold))
-                                            .foregroundStyle(VinxaTheme.teal)
+                                            .font(AppTheme.handFont(13))
+                                            .foregroundStyle(AppTheme.deepOcean)
                                         Text(TimeFormat.mmss(line.timestamp))
-                                            .font(.caption2.monospacedDigit())
-                                            .foregroundStyle(VinxaTheme.textMuted)
+                                            .font(AppTheme.monoFont(11))
+                                            .foregroundStyle(AppTheme.inkSecondary)
                                     }
                                     Text(displayText)
-                                        .font(.subheadline)
-                                        .foregroundStyle(VinxaTheme.textPrimary)
+                                        .font(AppTheme.handFont(16))
+                                        .foregroundStyle(AppTheme.inkPrimary)
                                 }
                                 .id(line.id)
                             }
@@ -268,27 +308,20 @@ struct TeamsBotView: View {
             } label: {
                 HStack(spacing: 8) {
                     if isSummarizing {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(AppTheme.inkPrimary)
                         Text("Summarizing…")
                     } else {
                         Image(systemName: "stop.circle.fill")
                         Text("End & Summarize")
                     }
                 }
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 50)
-                .background(VinxaTheme.recordingRed)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .font(AppTheme.handFont(18))
             }
-            .buttonStyle(SquishButtonStyle())
+            .buttonStyle(TornPaperButtonStyle(stripColor: AppTheme.coralReef, seed: 33, height: 52))
             .disabled(isSummarizing)
         }
         .padding(16)
-        .background(VinxaTheme.cardBackground)
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(VinxaTheme.cardBorder, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .inkBorder(cornerRadius: 16, lineWidth: 1.6, fillColor: AppTheme.paperCard.opacity(0.9))
     }
 
     // MARK: - End & Summarize
@@ -341,7 +374,6 @@ struct TeamsBotView: View {
                     session.actionItems = result.actionItems
                 }
             } catch {
-                // Save transcript even if summary fails; user can regenerate in NotesView.
                 botService.errorMessage = "Saved transcript (summary pending): \(error.localizedDescription)"
             }
         }
@@ -354,9 +386,9 @@ struct TeamsBotView: View {
 
     private var connectionDotColor: Color {
         switch botService.connectionStatus {
-        case .connected: return VinxaTheme.teal
-        case .checking, .unknown: return .orange
-        case .offline: return VinxaTheme.recordingRed
+        case .connected: return AppTheme.seaGlass
+        case .checking, .unknown: return AppTheme.sunWarm
+        case .offline: return AppTheme.coralReef
         }
     }
 
@@ -372,31 +404,14 @@ struct TeamsBotView: View {
     private func errorBanner(_ message: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(AppTheme.coralReef)
             Text(message)
-                .font(.caption)
-                .foregroundStyle(VinxaTheme.textPrimary)
+                .font(AppTheme.handFont(14))
+                .foregroundStyle(AppTheme.inkPrimary)
             Spacer()
         }
         .padding(12)
-        .background(Color.orange.opacity(0.12))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-
-    private var ambientGlow: some View {
-        Circle()
-            .fill(
-                RadialGradient(
-                    colors: [VinxaTheme.teal.opacity(0.16), VinxaTheme.violet.opacity(0.14), Color.clear],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: 200
-                )
-            )
-            .frame(width: 340, height: 340)
-            .blur(radius: 70)
-            .offset(x: 90, y: -220)
-            .allowsHitTesting(false)
+        .inkBorder(cornerRadius: 12, lineWidth: 1.3, fillColor: AppTheme.coralReef.opacity(0.18))
     }
 }
 

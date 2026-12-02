@@ -28,6 +28,8 @@ final class RecordingService {
 
     private var engine: AVAudioEngine?
     private let deepgram = DeepgramService()
+    private var audioFile: AVAudioFile?
+    private(set) var currentAudioFileName: String?
 
     private var startDate: Date?
     private var interruptionPausedDate: Date?
@@ -150,6 +152,13 @@ final class RecordingService {
         return (finalLines, elapsed)
     }
 
+    /// Returns and clears the last recorded audio filename in `Documents/Recordings/`.
+    func consumeRecordedAudioFileName() -> String? {
+        let name = currentAudioFileName
+        currentAudioFileName = nil
+        return name
+    }
+
     // MARK: - Audio Engine Lifecycle
 
     private func createAndStartEngine() throws {
@@ -158,7 +167,33 @@ final class RecordingService {
 
         newEngine.inputNode.removeTap(onBus: 0)
         let format = newEngine.inputNode.outputFormat(forBus: 0)
+
+        // Persist recorded audio to Documents/Recordings/<uuid>.m4a for E2EE Blob upload.
+        if audioFile == nil {
+            let dir = Session.recordingsDirectory
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let fileName = "\(UUID().uuidString).m4a"
+            let fileURL = dir.appendingPathComponent(fileName)
+            let aacSettings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVSampleRateKey: format.sampleRate,
+                AVNumberOfChannelsKey: format.channelCount,
+                AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue
+            ]
+            audioFile = try? AVAudioFile(
+                forWriting: fileURL,
+                settings: aacSettings,
+                commonFormat: format.commonFormat,
+                interleaved: format.isInterleaved
+            )
+            if audioFile != nil {
+                currentAudioFileName = fileName
+            }
+        }
+
+        let targetFile = audioFile
         newEngine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
+            try? targetFile?.write(from: buffer)
             let level = Self.computeNormalizedRMS(from: buffer)
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -176,6 +211,7 @@ final class RecordingService {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         self.engine = nil
+        self.audioFile = nil
     }
 
     private func restartEngine() {

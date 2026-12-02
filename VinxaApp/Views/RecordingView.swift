@@ -1,5 +1,5 @@
 // RecordingView.swift
-// Rebuilt according to the Figma "Vinxa Active Recording Experience" design system.
+// Active recording screen — Coastal Scrapbook aesthetic with live transcript & coral Stop button.
 
 import SwiftUI
 
@@ -13,16 +13,16 @@ struct RecordingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Top Header: Pulsing Red Dot + "Recording" + Monospace Timer
+            // Top Header: "Recording" + Coral Dot + Monospaced Timer
             recordingHeader
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
-                .padding(.bottom, 12)
+                .padding(.bottom, 14)
 
-            // Consent Banner
+            // Consent Banner with Lifebuoy Icon
             consentBanner
                 .padding(.horizontal, 20)
-                .padding(.bottom, 8)
+                .padding(.bottom, 10)
 
             if AppSettings.shared.captureMode == .enterpriseMeeting {
                 enterpriseConsentPill
@@ -32,47 +32,20 @@ struct RecordingView: View {
 
             // Center Live Transcript Feed
             transcriptSection
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 20)
 
-            // Bottom Controls: Fluid Waveform + Circular Stop Trigger
+            // Bottom Controls: Waveform + Coral Stop Button + "Tap to Stop"
             bottomControls
                 .padding(.horizontal, 20)
-                .padding(.bottom, 24)
+                .padding(.bottom, 34)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            ZStack {
-                VinxaTheme.recordingBackground
-                ambientBottomGlow
-            }
-            .ignoresSafeArea()
+            ScrapbookBackground(showsLocalBadge: true)
         }
         .onAppear {
             startPulse()
         }
-    }
-
-    // MARK: - Ambient Glow
-
-    private var ambientBottomGlow: some View {
-        Circle()
-            .fill(
-                RadialGradient(
-                    colors: [
-                        VinxaTheme.teal.opacity(0.18),
-                        VinxaTheme.violet.opacity(0.18),
-                        Color.clear
-                    ],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: 160
-                )
-            )
-            .frame(width: 280, height: 220)
-            .blur(radius: 50)
-            .offset(y: 260)
-            .clipped()
-            .allowsHitTesting(false)
     }
 
     // MARK: - Header: Indicator + Timer
@@ -80,174 +53,194 @@ struct RecordingView: View {
     private var recordingHeader: some View {
         HStack(alignment: .center) {
             HStack(spacing: 10) {
-                // Pulsing Red Dot with Ripple Ping
+                Text("Recording")
+                    .font(AppTheme.displayFont(28))
+                    .foregroundStyle(AppTheme.inkPrimary)
+
+                // Pulsing Coral-Red Dot
                 ZStack {
                     Circle()
-                        .fill(VinxaTheme.recordingRed)
-                        .frame(width: 12, height: 12)
+                        .fill(AppTheme.coralReef.opacity(0.45))
+                        .frame(width: 18, height: 18)
                         .scaleEffect(pulseScale)
                         .opacity(2.0 - Double(pulseScale))
                         .animation(.easeOut(duration: 1.2).repeatForever(autoreverses: false), value: pulseScale)
 
                     Circle()
-                        .fill(VinxaTheme.recordingRed)
-                        .frame(width: 10, height: 10)
-                        .shadow(color: VinxaTheme.recordingRed, radius: 6, x: 0, y: 0)
+                        .fill(AppTheme.coralReef)
+                        .frame(width: 14, height: 14)
+                        .overlay(
+                            Circle()
+                                .stroke(AppTheme.inkPrimary, lineWidth: 1.4)
+                        )
                 }
-
-                Text("Recording")
-                    .font(.system(size: 17, weight: .semibold))
-                    .tracking(-0.3)
-                    .foregroundStyle(VinxaTheme.textPrimary)
 
                 if AppSettings.shared.censorMode != .off {
                     Text("Clean Mode")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(VinxaTheme.teal)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2.5)
-                        .background(VinxaTheme.teal.opacity(0.12), in: Capsule())
-                        .overlay(Capsule().stroke(VinxaTheme.teal.opacity(0.28), lineWidth: 0.8))
+                        .font(AppTheme.handFont(12))
+                        .foregroundStyle(AppTheme.deepOcean)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .inkCapsuleBorder(lineWidth: 1.1, fillColor: AppTheme.seaGlass.opacity(0.35))
                 }
             }
 
             Spacer()
 
             // Monospaced Timer Capsule
-            HStack(spacing: 6) {
-                Text(TimeFormat.mmss(service.elapsed))
-                    .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(VinxaTheme.textPrimary)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
-            .background(Color.white.opacity(0.06))
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(Color.white.opacity(0.1), lineWidth: 1))
+            Text(TimeFormat.mmss(service.elapsed))
+                .font(AppTheme.monoFont(16))
+                .foregroundStyle(AppTheme.inkPrimary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .inkCapsuleBorder(lineWidth: 1.5, fillColor: AppTheme.paperCard.opacity(0.88))
         }
     }
 
     // MARK: - Consent Banner
 
     private var consentBanner: some View {
-        HStack(alignment: .center, spacing: 8) {
-            Image(systemName: "info.circle")
-                .font(.system(size: 12))
-                .foregroundStyle(Color.white.opacity(0.45))
+        ZStack(alignment: .top) {
+            TornPaperShape(seed: 9, jagHeight: 2.2, stepWidth: 8.0)
+                .fill(AppTheme.paperCard.opacity(0.92))
+                .shadow(color: AppTheme.inkPrimary.opacity(0.1), radius: 3, x: 0, y: 2)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .stroke(AppTheme.inkPrimary.opacity(0.45), lineWidth: 1)
+                        .padding(6)
+                )
+                .overlay(
+                    Text("Make sure everyone in the room knows\nthis conversation is being recorded.")
+                        .font(AppTheme.handFont(16))
+                        .lineSpacing(2)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(AppTheme.inkPrimary)
+                        .padding(.horizontal, 18)
+                        .padding(.top, 12)
+                        .padding(.bottom, 10)
+                )
+                .frame(minHeight: 74)
+                .padding(.top, 14)
 
-            Text("Make sure everyone in the room knows this conversation is being recorded.")
-                .font(.system(size: 12, weight: .regular))
-                .lineSpacing(2)
-                .foregroundStyle(Color.white.opacity(0.52))
+            // Lifebuoy / Info badge overlapping top edge
+            ZStack {
+                Circle()
+                    .fill(AppTheme.paperCard)
+                    .frame(width: 28, height: 28)
+                    .overlay(Circle().stroke(AppTheme.inkPrimary, lineWidth: 1.4))
 
-            Spacer()
+                Circle()
+                    .stroke(AppTheme.coralReef, lineWidth: 3)
+                    .frame(width: 22, height: 22)
+
+                Text("i")
+                    .font(AppTheme.displayFont(13, bold: true))
+                    .foregroundStyle(AppTheme.inkPrimary)
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Color.white.opacity(0.045))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(Color.white.opacity(0.065), lineWidth: 1)
-        )
     }
 
     // MARK: - Transcript Scroll
 
     private var transcriptSection: some View {
-        ZStack(alignment: .top) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 14) {
-                        ForEach(service.lines) { line in
-                            let displayText = ProfanityFilterService.censor(
-                                line.text,
-                                mode: AppSettings.shared.censorMode
-                            ).text
-                            FigmaTranscriptRow(
-                                timestamp: line.timestamp,
-                                speaker: line.speaker,
-                                text: displayText,
-                                isLive: false
-                            )
-                            .id(line.id)
-                            .transition(.opacity.combined(with: .move(edge: .bottom)))
-                        }
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    ForEach(service.lines) { line in
+                        let displayText = ProfanityFilterService.censor(
+                            line.text,
+                            mode: AppSettings.shared.censorMode
+                        ).text
+                        ScrapbookTranscriptRow(
+                            timestamp: line.timestamp,
+                            speaker: line.speaker,
+                            text: displayText,
+                            isLive: false
+                        )
+                        .id(line.id)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
 
-                        // Live In-Progress Text
-                        if !service.liveText.isEmpty {
-                            let displayLive = ProfanityFilterService.censor(
-                                service.liveText,
-                                mode: AppSettings.shared.censorMode
-                            ).text
-                            FigmaTranscriptRow(
-                                timestamp: service.elapsed,
-                                speaker: nil,
-                                text: displayLive,
-                                isLive: true
-                            )
-                            .id("live-cursor")
-                        }
-                    }
-                    .padding(.vertical, 12)
-                }
-                .onChange(of: service.lines.count) { _, _ in
-                    withAnimation(.easeOut(duration: 0.25)) {
-                        proxy.scrollTo("live-cursor", anchor: .bottom)
+                    if !service.liveText.isEmpty {
+                        let displayLive = ProfanityFilterService.censor(
+                            service.liveText,
+                            mode: AppSettings.shared.censorMode
+                        ).text
+                        ScrapbookTranscriptRow(
+                            timestamp: service.elapsed,
+                            speaker: nil,
+                            text: displayLive,
+                            isLive: true
+                        )
+                        .id("live-cursor")
                     }
                 }
-                .onChange(of: service.liveText) { _, _ in
-                    withAnimation(.easeOut(duration: 0.25)) {
-                        proxy.scrollTo("live-cursor", anchor: .bottom)
-                    }
+                .padding(.vertical, 12)
+            }
+            .onChange(of: service.lines.count) { _, _ in
+                withAnimation(.easeOut(duration: 0.25)) {
+                    proxy.scrollTo("live-cursor", anchor: .bottom)
                 }
             }
-
-            // Top fade mask
-            LinearGradient(
-                colors: [VinxaTheme.recordingBackground, VinxaTheme.recordingBackground.opacity(0)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 18)
-            .allowsHitTesting(false)
+            .onChange(of: service.liveText) { _, _ in
+                withAnimation(.easeOut(duration: 0.25)) {
+                    proxy.scrollTo("live-cursor", anchor: .bottom)
+                }
+            }
         }
     }
 
-    // MARK: - Bottom Controls: Waveform + Stop Button
+    // MARK: - Bottom Controls: Waveform + Coral Stop Button
 
     private var bottomControls: some View {
         VStack(spacing: 12) {
-            // Fluid Audio Waveform
-            FluidWaveformView(active: service.isRecording, height: 68)
+            FluidWaveformView(active: service.isRecording, height: 48)
+                .opacity(0.65)
 
-            // Circular Unmistakable Red Stop Button (Figma Spec: 68x68 with halo)
             Button {
                 let result = service.stop()
                 onStop(result.lines, result.duration)
                 dismiss()
             } label: {
-                ZStack {
-                    // Outer halo ring
-                    Circle()
-                        .strokeBorder(VinxaTheme.recordingRed.opacity(0.35), lineWidth: 1.5)
-                        .frame(width: 80, height: 80)
-                        .shadow(color: VinxaTheme.recordingRed.opacity(0.3), radius: 14, x: 0, y: 0)
+                VStack(spacing: 8) {
+                    ZStack {
+                        // Concentric sketchy ripple rings
+                        Circle()
+                            .stroke(AppTheme.inkPrimary.opacity(0.18), lineWidth: 1)
+                            .frame(width: 112, height: 112)
 
-                    // Inner red button
-                    Circle()
-                        .fill(VinxaTheme.recordingRed)
-                        .frame(width: 68, height: 68)
-                        .shadow(color: VinxaTheme.recordingRed.opacity(0.55), radius: 14, x: 0, y: 6)
-                        .overlay(
-                            Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 1)
-                        )
+                        Circle()
+                            .stroke(AppTheme.inkPrimary.opacity(0.28), lineWidth: 1)
+                            .frame(width: 98, height: 98)
 
-                    // White rounded square stop symbol (22x22)
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Color.white)
-                        .frame(width: 22, height: 22)
-                        .shadow(color: Color.black.opacity(0.2), radius: 2, x: 0, y: 1)
+                        // Coral watercolor circle
+                        Circle()
+                            .fill(AppTheme.coralButtonGradient)
+                            .frame(width: 84, height: 84)
+                            .overlay(
+                                Circle()
+                                    .stroke(AppTheme.inkPrimary, lineWidth: 2)
+                            )
+                            .shadow(color: AppTheme.inkPrimary.opacity(0.18), radius: 5, x: 0, y: 3)
+
+                        // Cream rounded-square Stop tile
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(AppTheme.paperCard)
+                            .frame(width: 42, height: 42)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .stroke(AppTheme.inkPrimary, lineWidth: 1.6)
+                            )
+                            .overlay(
+                                Text("Stop")
+                                    .font(AppTheme.handFont(16))
+                                    .foregroundStyle(AppTheme.inkPrimary)
+                            )
+                    }
+
+                    Text("Tap to Stop")
+                        .font(AppTheme.handFont(18))
+                        .foregroundStyle(AppTheme.inkPrimary)
                 }
             }
             .buttonStyle(SquishButtonStyle())
@@ -263,36 +256,30 @@ struct RecordingView: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: enterpriseConsentConfirmed ? "checkmark.shield.fill" : "shield.lefthalf.filled")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                 Text(enterpriseConsentConfirmed ? "Consent Confirmed" : "Tap to Confirm Participant Consent")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(AppTheme.handFont(14))
             }
-            .foregroundStyle(enterpriseConsentConfirmed ? VinxaTheme.teal : Color.orange)
+            .foregroundStyle(AppTheme.inkPrimary)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .frame(maxWidth: .infinity)
-            .background(
-                (enterpriseConsentConfirmed ? VinxaTheme.teal : Color.orange).opacity(0.12)
-            )
-            .clipShape(Capsule())
-            .overlay(
-                Capsule().stroke(
-                    (enterpriseConsentConfirmed ? VinxaTheme.teal : Color.orange).opacity(0.35),
-                    lineWidth: 1
-                )
+            .inkCapsuleBorder(
+                lineWidth: 1.3,
+                fillColor: (enterpriseConsentConfirmed ? AppTheme.seaGlass : AppTheme.coralReef).opacity(0.32)
             )
         }
         .buttonStyle(SquishButtonStyle())
     }
 
     private func startPulse() {
-        pulseScale = 2.2
+        pulseScale = 2.0
     }
 }
 
-// MARK: - Figma Transcript Row Component
+// MARK: - Scrapbook Transcript Row
 
-private struct FigmaTranscriptRow: View {
+private struct ScrapbookTranscriptRow: View {
     let timestamp: TimeInterval
     let speaker: String?
     let text: String
@@ -300,34 +287,29 @@ private struct FigmaTranscriptRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            // Small Monospaced Gray Timestamp
             Text(TimeFormat.mmss(timestamp))
-                .font(.system(size: 11.5, weight: .regular, design: .monospaced))
-                .foregroundStyle(Color.white.opacity(0.38))
-                .frame(width: 38, alignment: .leading)
-                .padding(.top, 2)
+                .font(AppTheme.monoFont(12))
+                .foregroundStyle(AppTheme.inkSecondary)
+                .frame(width: 44, alignment: .leading)
+                .padding(.top, 3)
 
-            // Content
             VStack(alignment: .leading, spacing: 3) {
                 if let speaker = speaker {
                     Text(speaker)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(
-                            speaker.contains("2") ? VinxaTheme.lightViolet : VinxaTheme.teal
-                        )
+                        .font(AppTheme.handFont(13.5))
+                        .foregroundStyle(speaker.contains("2") ? AppTheme.coralReef : AppTheme.deepOcean)
                 }
 
                 HStack(alignment: .center, spacing: 4) {
                     Text(text)
-                        .font(.system(size: 16, weight: .medium))
+                        .font(AppTheme.handFont(18))
                         .lineSpacing(3)
-                        .foregroundStyle(isLive ? Color.white.opacity(0.48) : VinxaTheme.textPrimary)
+                        .foregroundStyle(isLive ? AppTheme.inkSecondary : AppTheme.inkPrimary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    // Pulsing teal cursor on active line
                     if isLive {
                         RoundedRectangle(cornerRadius: 3)
-                            .fill(VinxaTheme.teal)
+                            .fill(AppTheme.coralReef)
                             .frame(width: 5, height: 16)
                     }
                 }
