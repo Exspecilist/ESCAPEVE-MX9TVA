@@ -22,7 +22,7 @@ enum Haptics {
         gen.impactOccurred()
     }
 
-    /// Light impact reserved for Phase 2 bookmarking. Stub is fine.
+    /// Light impact for bookmarking moments during recording.
     static func bookmark() {
         let gen = UIImpactFeedbackGenerator(style: .light)
         gen.prepare()

@@ -93,7 +93,7 @@ final class MeetingProcessingPipeline {
         defer { isProcessing = false }
 
         do {
-            // ── Phase 1: WhisperKit Transcription & Diarization ─────────────────
+            // ── Stage 1: WhisperKit Transcription & Diarization ─────────────────
             stage = .transcribing
             let transcriptionService = LocalTranscriptionService(
                 modelDirectory: downloadManager.whisperModelDirectory
@@ -108,7 +108,7 @@ final class MeetingProcessingPipeline {
             // Allow CoreML / ARC autorelease pools to drain before allocating MLX Metal buffers.
             await Task.yield()
 
-            // ── Phase 2: MLX Llama 3.2 1B Summarization ─────────────────────────
+            // ── Stage 2: MLX Llama 3.2 1B Summarization ─────────────────────────
             stage = .summarizing
             let summarizationService = LocalSummarizationService(
                 modelDirectory: downloadManager.llmModelDirectory

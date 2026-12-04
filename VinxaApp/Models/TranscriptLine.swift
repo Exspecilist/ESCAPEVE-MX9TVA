@@ -9,6 +9,6 @@ struct TranscriptLine: Codable, Identifiable, Hashable {
     /// Seconds from the start of the recording session.
     var timestamp: TimeInterval
     var text: String
-    /// Reserved for Phase 2 speaker diarization; always nil in Phase 1.
+    /// Speaker label from diarization (e.g. "Speaker 0").
     var speaker: String? = nil
 }

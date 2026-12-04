@@ -536,7 +536,7 @@ private struct ShareSheet: UIViewControllerRepresentable {
             lines: [
                 TranscriptLine(timestamp: 0, text: "Let's review the iOS 18 design handoff.", speaker: "Speaker 1"),
                 TranscriptLine(timestamp: 5, text: "Looks great, the waveform matches Figma.", speaker: "Speaker 2"),
-                TranscriptLine(timestamp: 12, text: "We will ship Phase 1 and 2 today.", speaker: "Speaker 1")
+                TranscriptLine(timestamp: 12, text: "We will ship the release today.", speaker: "Speaker 1")
             ]
         ))
         .modelContainer(for: Session.self, inMemory: true)

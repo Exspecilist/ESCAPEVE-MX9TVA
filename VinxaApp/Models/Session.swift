@@ -1,6 +1,5 @@
 // Session.swift
-// SwiftData model that persists one recording session.
-// Phase 2 adds: summaryText, decisionsJSON, actionItemsJSON.
+// SwiftData model that persists one recording session, transcript, AI summary, and sync state.
 
 import Foundation
 import SwiftData
@@ -31,7 +30,7 @@ final class Session {
     /// Transcript lines stored as a JSON blob.
     @Attribute(.externalStorage) var linesData: Data
 
-    // ── Phase 2: AI summary fields ────────────────────────────────────────────
+    // ── AI summary fields ─────────────────────────────────────────────────────
     var summaryText: String?
     /// JSON-encoded [String] of decisions.
     var decisionsJSON: String?
@@ -40,7 +39,7 @@ final class Session {
     /// Per-recording Clean Mode preference ("off", "masked", "redacted").
     var censorModeRaw: String?
 
-    // ── Phase 3: Azure E2EE Sync & Audio Persistence ──────────────────────────
+    // ── Azure E2EE Sync & Audio Persistence ───────────────────────────────────
     var audioFileName: String?
     var syncStatusRaw: String?
     var syncedAt: Date?
