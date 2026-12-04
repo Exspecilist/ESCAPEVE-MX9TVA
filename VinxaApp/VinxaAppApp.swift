@@ -25,7 +25,7 @@ struct VinxaAppApp: App {
                 if settings.authMode == .none {
                     AuthView(authManager: authManager)
                 } else {
-                    HomeView()
+                    MainTabView()
                 }
             }
             .animation(.easeInOut(duration: 0.25), value: settings.authMode)

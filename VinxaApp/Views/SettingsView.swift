@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Bindable var downloadManager: ModelDownloadManager
+    var isEmbeddedInTab: Bool = false
     @Bindable var settings = AppSettings.shared
     @State private var syncService = AzureSyncService.shared
     @State private var syncPIN = ""
@@ -80,26 +81,28 @@ struct SettingsView: View {
                     .frame(width: 190, height: 2)
             }
 
-            HStack {
-                Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Text("Done")
-                        .font(AppTheme.handFont(17))
-                        .foregroundStyle(AppTheme.paperCard)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(AppTheme.inkPrimary.opacity(0.88))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .stroke(AppTheme.inkPrimary, lineWidth: 1.4)
-                        )
+            if !isEmbeddedInTab {
+                HStack {
+                    Spacer()
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("Done")
+                            .font(AppTheme.handFont(17))
+                            .foregroundStyle(AppTheme.paperCard)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(AppTheme.inkPrimary.opacity(0.88))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .stroke(AppTheme.inkPrimary, lineWidth: 1.4)
+                            )
+                    }
+                    .buttonStyle(SquishButtonStyle())
                 }
-                .buttonStyle(SquishButtonStyle())
             }
         }
     }

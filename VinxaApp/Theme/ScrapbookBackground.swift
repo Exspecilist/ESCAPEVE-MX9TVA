@@ -3,8 +3,22 @@
 
 import SwiftUI
 
+private struct InsideMainTabViewKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var isInsideMainTabView: Bool {
+        get { self[InsideMainTabViewKey.self] }
+        set { self[InsideMainTabViewKey.self] = newValue }
+    }
+}
+
 struct ScrapbookBackground: View {
     var showsLocalBadge: Bool = true
+    var ignoreTabEnvironment: Bool = false
+
+    @Environment(\.isInsideMainTabView) private var isInsideMainTabView
 
     var body: some View {
         ZStack {
@@ -25,8 +39,8 @@ struct ScrapbookBackground: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
 
-            // Bottom-right Local Drive stamp
-            if showsLocalBadge {
+            // Bottom-right Local Drive stamp (suppressed inside tab children so it stays at true screen bottom)
+            if showsLocalBadge && (!isInsideMainTabView || ignoreTabEnvironment) {
                 VStack {
                     Spacer()
                     HStack {
@@ -34,10 +48,10 @@ struct ScrapbookBackground: View {
                         Image("badge_local_drive")
                             .resizable()
                             .scaledToFit()
-                            .frame(width: 112)
+                            .frame(width: 100)
                             .blendMode(.multiply)
                             .opacity(0.88)
-                            .padding(.trailing, 12)
+                            .padding(.trailing, 10)
                             .padding(.bottom, 6)
                     }
                 }
@@ -49,12 +63,10 @@ struct ScrapbookBackground: View {
 
     private var palmLeafShadows: some View {
         ZStack {
-            // Top-left palm frond shadow
             PalmShadowCluster(angle: 28, flipX: false)
                 .frame(width: 240, height: 240)
                 .position(x: 40, y: 70)
 
-            // Top-right palm frond shadow
             PalmShadowCluster(angle: -32, flipX: true)
                 .frame(width: 240, height: 240)
                 .position(x: UIScreen.main.bounds.width - 30, y: 55)

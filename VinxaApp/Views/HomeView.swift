@@ -5,6 +5,8 @@ import SwiftUI
 import SwiftData
 
 struct HomeView: View {
+    var showsSettingsButton: Bool = true
+
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Session.createdAt, order: .reverse) private var sessions: [Session]
 
@@ -178,14 +180,16 @@ struct HomeView: View {
                         .frame(width: 36, height: 36)
                 }
 
-                // Settings button
-                Button {
-                    showSettings = true
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 21, weight: .semibold))
-                        .foregroundStyle(AppTheme.inkPrimary)
-                        .frame(width: 36, height: 36)
+                if showsSettingsButton {
+                    // Settings button
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 21, weight: .semibold))
+                            .foregroundStyle(AppTheme.inkPrimary)
+                            .frame(width: 36, height: 36)
+                    }
                 }
             }
             .padding(.top, 4)

@@ -303,4 +303,91 @@ final class GeminiService {
             actionItems: json["actionItems"] as? [String] ?? []
         )
     }
+
+    // MARK: - Cross-Meeting Q&A
+
+    func answerCrossMeetingQuestion(
+        systemPrompt: String,
+        userPrompt: String
+    ) async throws -> String {
+        if !APIKeys.groq.isEmpty && APIKeys.groq != "YOUR_GROQ_API_KEY" {
+            do {
+                return try await fetchGroqChat(systemPrompt: systemPrompt, userPrompt: userPrompt)
+            } catch {
+                print("Groq chat failed, trying Gemini fallback: \(error.localizedDescription)")
+            }
+        }
+
+        if !APIKeys.gemini.isEmpty && !APIKeys.gemini.starts(with: "AQ.") && APIKeys.gemini != "YOUR_GEMINI_API_KEY" {
+            return try await fetchGeminiChat(systemPrompt: systemPrompt, userPrompt: userPrompt)
+        }
+
+        throw NSError(
+            domain: "Vinxa",
+            code: 50,
+            userInfo: [NSLocalizedDescriptionKey: "No cloud LLM API key configured."]
+        )
+    }
+
+    private func fetchGroqChat(systemPrompt: String, userPrompt: String) async throws -> String {
+        let endpoint = "https://api.groq.com/openai/v1/chat/completions"
+        var request = URLRequest(url: URL(string: endpoint)!)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(APIKeys.groq)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 30
+
+        let body: [String: Any] = [
+            "model": "llama-3.3-70b-versatile",
+            "messages": [
+                ["role": "system", "content": systemPrompt],
+                ["role": "user", "content": userPrompt]
+            ],
+            "temperature": 0.2
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw NSError(domain: "Vinxa", code: 20, userInfo: [NSLocalizedDescriptionKey: "Groq API error."])
+        }
+
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let choices = json["choices"] as? [[String: Any]],
+              let message = choices.first?["message"] as? [String: Any],
+              let content = message["content"] as? String
+        else {
+            throw NSError(domain: "Vinxa", code: 21, userInfo: [NSLocalizedDescriptionKey: "Malformed Groq response."])
+        }
+        return content.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func fetchGeminiChat(systemPrompt: String, userPrompt: String) async throws -> String {
+        let endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
+        var request = URLRequest(url: URL(string: "\(endpoint)?key=\(APIKeys.gemini)")!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 30
+
+        let combinedPrompt = "\(systemPrompt)\n\n\(userPrompt)"
+        let body: [String: Any] = [
+            "contents": [["parts": [["text": combinedPrompt]]]]
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw NSError(domain: "Vinxa", code: 30, userInfo: [NSLocalizedDescriptionKey: "Gemini API error."])
+        }
+
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let candidates = json["candidates"] as? [[String: Any]],
+              let content = candidates.first?["content"] as? [String: Any],
+              let parts = content["parts"] as? [[String: Any]],
+              let text = parts.first?["text"] as? String
+        else {
+            throw NSError(domain: "Vinxa", code: 31, userInfo: [NSLocalizedDescriptionKey: "Malformed Gemini response."])
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }

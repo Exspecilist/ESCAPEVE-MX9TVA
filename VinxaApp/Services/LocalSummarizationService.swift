@@ -95,6 +95,59 @@ actor LocalSummarizationService {
         return Self.parseMarkdownSummary(rawOutput)
     }
 
+    /// Answers a cross-meeting question on-device using 4-bit quantized Llama 3.2 1B via MLX Swift.
+    func answerCrossMeetingQuestion(
+        systemPrompt: String,
+        userPrompt: String
+    ) async throws -> String {
+        guard FileManager.default.fileExists(atPath: modelDirectory.path) else {
+            throw LocalSummarizationError.modelNotDownloaded(modelDirectory)
+        }
+
+        MLX.GPU.set(cacheLimit: 20 * 1024 * 1024)
+
+        let configuration = ModelConfiguration(directory: modelDirectory)
+        var modelContainer: ModelContainer? = try await LLMModelFactory.shared.loadContainer(
+            configuration: configuration
+        )
+
+        defer {
+            modelContainer = nil
+            MLX.GPU.clearCache()
+        }
+
+        guard let container = modelContainer else {
+            throw LocalSummarizationError.modelNotDownloaded(modelDirectory)
+        }
+
+        let messages: [Chat.Message] = [
+            .system(systemPrompt),
+            .user(userPrompt)
+        ]
+
+        let userInput = UserInput(chat: messages)
+        let parameters = GenerateParameters(
+            maxTokens: 450,
+            temperature: 0.2,
+            topP: 0.9,
+            repetitionPenalty: 1.1
+        )
+
+        let rawOutput: String = try await container.perform { context in
+            let input = try await context.processor.prepare(input: userInput)
+            let result = try MLXLMCommon.generate(
+                input: input,
+                parameters: parameters,
+                context: context
+            ) { (_: [Int]) -> GenerateDisposition in
+                .more
+            }
+            return result.output
+        }
+
+        return rawOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     // MARK: - Formatting & Prompt
 
     private func formatTranscript(_ segments: [TranscribedSegment]) -> String {
